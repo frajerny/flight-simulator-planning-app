@@ -1,0 +1,8 @@
+Preflight includes or uses:
+- llama.cpp (MIT licence), Copyright (c) 2023-2026 The ggml authors: https://github.com/ggml-org/llama.cpp (see licences\LICENSE-llama.cpp.txt)
+- LLVM OpenMP runtime (Apache-2.0 with LLVM exceptions): see engine\LICENSE-LLVM-OpenMP
+- Qwen3.5-2B by Alibaba Cloud (Apache-2.0), quantised by Unsloth: https://huggingface.co/unsloth (see licences\LICENSE-Qwen3.5-2B.txt)
+- Microsoft Edge WebView2 SDK: see WebView2-LICENSE.txt
+- Airport data from OurAirports, coastlines from Natural Earth (both public domain)
+- Airline routes and callsigns from Virtual Radar Server standing data (CC0): https://github.com/vradarserver/standing-data
+Not affiliated with Navigraph, SimBrief, ChartFox or Microsoft.

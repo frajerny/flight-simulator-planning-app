@@ -1,20 +1,7 @@
-# Installed packages and build output
-node_modules/
-/dist/
-/dist-small/
-/dist-full/
-/parts/
+/engine/
+/models/
+/Preflight/
+/.claude/
+*-Setup-*.exe
 *.log
-# Large downloads; the README says where they come from
-/vendor/llama/
-/vendor/win-llama/
-/vendor/model/
-*.gguf
-# Secrets
-.env
-.env.*
-*.pem
-*.key
-*.pfx
-# Bundled from @anthropic-ai/sdk by "npm run bundle"
-/src/sdk.js
+__pycache__/

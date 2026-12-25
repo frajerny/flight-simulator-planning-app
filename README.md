@@ -1,21 +1,37 @@
-# flight-simulator-planning-app
+# Preflight
 
-**Preflight** (working name)
-Flight planning companion: chat, live weather, offline or online model, SimBrief, MSFS planner, ChartFox and Navigraph Charts in one Windows app.
+Flight planning companion for Microsoft Flight Simulator, in one Windows app.
 
-- Run from source: `npm install`, put the Windows llama.cpp files in `vendor/llama`, then `npm start`
-- Logic tests: `npm test`. With the real offline model: `node test/model.js` (about 5 minutes)
-- Installer (about 105 MB): `npm run dist` (needs `vendor/win-llama`). The app downloads the model on first start.
-- Installer with the model inside (1.4 GB): `npx electron-builder --win --x64 --config build/with-model.json` (also needs `vendor/model`)
-- Airport data: `python data/build.py <folder with OurAirports CSVs> data/airports.json`
+- **Chat:** say "I want to fly from Kraków to Bergen", or "a 2 hour flight in an A320, landing close to mountains". A small offline AI reads the request, and suggestions and callsigns come from recorded airline flights.
+- **SimBrief:** opens with your flight filled in. Press Generate there, and the finished plan appears on Preflight's map.
+- **ChartFox and the MSFS planner:** each has its own tab, using your own sign-in.
 
-The runner is llama.cpp b13710 (Windows CPU x64). The model is unsloth/Qwen3.5-2B-GGUF, `Qwen3.5-2B-Q4_K_M.gguf`,
-SHA-256 aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223.
+## Install
+Run `Preflight-Setup-2.0.0.exe`, from [Releases](https://github.com/frajerny/flight-simulator-planning-app/releases) once it is posted there, or built with the steps below. It needs about 1.3 GB, installs for your Windows user only, and adds a Start menu shortcut. Windows may warn about an unknown publisher, because the file isn't signed.
 
-## Weather and the online model
-Requests such as "somewhere with snow right now" use live airport reports from aviationweather.gov and snow depth from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use). Neither needs a key.
+## Build it yourself
+You need Windows 10 or 11. The compiler that comes with Windows is enough.
 
-The online model is optional. Put your own Claude API key in Settings to use Claude instead of the offline model. The key is stored encrypted for your Windows user, and never belongs in this repository. `npm run bundle` builds `src/sdk.js` from the Anthropic SDK; the start, test and dist scripts run it for you.
+1. Put the files from `llama-b13710-bin-win-cpu-x64.zip` ([llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases)) in `engine\`.
+2. Put `Qwen3.5-2B-Q4_K_M.gguf` ([unsloth/Qwen3.5-2B-GGUF](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF)) in `models\`. Its SHA-256 is `aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223`.
+3. Build the app into `Preflight\`:
+   `powershell -ExecutionPolicy Bypass -File build.ps1`
+4. Pack it into one setup file:
+   `powershell -ExecutionPolicy Bypass -File build-setup.ps1`
 
-## Download
-The Windows installer is on the [`installer` branch](https://github.com/frajerny/flight-simulator-planning-app/tree/installer). It must stay under GitHub's 100 MiB file limit, so `build/trim.js` and the `filter` in `package.json` leave out parts the app doesn't need.
+To try the page in a normal browser, run `python serve.py` and open http://localhost:8765.
+
+## What's where
+| File | What it does |
+|---|---|
+| `index.html` | The screens, map and conversation |
+| `brain.js` | Airports, aircraft, distances and suggestions |
+| `llm.js` | Asks the offline AI, then checks its answer |
+| `data.js`, `routes.js` | Airports, coastlines and airline routes, made by `build_data.py` and `build_routes.py` |
+| `app\Preflight.cs` | The Windows app |
+| `app\Setup.cs` | The installer and uninstaller |
+
+## Data and licences
+Airports are from [OurAirports](https://ourairports.com/data/), coastlines from [Natural Earth](https://www.naturalearthdata.com/), and routes from [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data). The route list can include past flights. Third-party licences are listed in `app\LICENSES.txt`.
+
+For flight simulation only. Not affiliated with Navigraph, SimBrief, ChartFox or Microsoft.

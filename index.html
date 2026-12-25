@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preflight</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1c1e;--panel:#242628;--raise:#303336;--line:#3c3f43;--ink:#f3f2ee;--soft:#b4b5b2;--sea:#17191b;--land:#33363a;--edge:#50545a;--route:#ff5ad9;--act:#ff5ad9;--on:#2a0522;--good:#7fd6e8;color-scheme:dark}
+:root[data-theme=light]{--bg:#fff;--panel:#fff;--raise:#f1efe9;--line:#d5d2c8;--ink:#1c1d1f;--soft:#5b5c5a;--sea:#cfe4ec;--land:#f6f1e2;--edge:#a9a48f;--route:#b3128c;--act:#b3128c;--on:#fff;--good:#0b6478;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 B612,Verdana,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/132px minmax(0,1fr);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--good);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h2{font-size:22px;line-height:1.2}
+h3{font-size:15px}
+.mono{font-family:"B612 Mono",Consolas,monospace}
+.soft{color:var(--soft)}
+.small{font-size:13px}
+[hidden]{display:none!important}
+
+#bar{grid-column:1/-1;display:flex;align-items:center;gap:14px;height:40px;padding-left:16px;background:var(--panel);border-bottom:1px solid var(--line)}
+#bar b{font-size:15px}
+#bar .note{flex:1;font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ai{white-space:nowrap}.think i{display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--soft);animation:b 1.2s infinite}.think i:nth-child(2){animation-delay:.2s}.think i:nth-child(3){animation-delay:.4s}@keyframes b{40%{opacity:.2}}@media(prefers-reduced-motion:reduce){.think i{animation:none}}
+#bar svg{width:112px;height:40px;stroke:var(--soft);fill:none;flex:none}
+
+nav{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:10px 8px;gap:4px}
+nav button{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:6px;text-align:left;color:var(--soft)}
+nav button svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button:hover{color:var(--ink);background:var(--raise)}
+nav button[aria-current=page]{background:var(--raise);color:var(--ink);font-weight:700}
+nav button[aria-current=page] svg{stroke:var(--act)}
+nav button:last-child{margin-top:auto}
+
+.view{height:100%;overflow:hidden}
+#plan{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr)}
+#chat{display:flex;flex-direction:column;height:100%;background:var(--bg);border-right:1px solid var(--line);min-height:0}
+#log{flex:1;overflow-y:auto;padding:18px 16px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.msg{max-width:92%;line-height:1.5;overflow-wrap:break-word}
+.me{align-self:flex-end;background:var(--raise);padding:9px 13px;border-radius:14px 14px 3px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:6px 13px;border:1px solid var(--line);border-radius:20px;background:var(--panel);text-align:left}
+.chip:hover{border-color:var(--act)}
+.pick{display:block;width:100%;text-align:left;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.pick:hover{border-color:var(--act)}
+.pick strong{display:flex;justify-content:space-between;gap:10px}
+.pick strong span{font-family:inherit;font-weight:400;white-space:nowrap}
+.picks{display:grid;gap:8px}
+.used .chip,.used .pick{pointer-events:none;opacity:.55}
+#ask{display:flex;gap:8px;padding:12px 16px 16px;border-top:1px solid var(--line)}
+#ask input{flex:1}
+input,select{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:16px;width:100%}
+.go{min-height:44px;padding:0 18px;border-radius:6px;background:var(--act);color:var(--on);font-weight:700;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;text-align:center}
+.alt{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);color:var(--ink);background:var(--panel);display:inline-flex;align-items:center;justify-content:center;text-decoration:none;text-align:center}
+.alt:hover{border-color:var(--act)}
+
+#stage{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100%;min-height:0}
+#mapbox{position:relative;background:var(--sea);overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#zoom{position:absolute;right:12px;top:12px;display:grid;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+#zoom button{width:44px;height:44px;font-size:20px}
+#zoom button+button{border-top:1px solid var(--line)}
+#fit{font-size:13px!important}
+#sheet{background:var(--panel);border-top:1px solid var(--line);padding:16px 20px 18px;max-height:56vh;overflow-y:auto}
+.top{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between}
+.top h2 em{font-style:normal;color:var(--route);padding:0 4px}
+.src{font-size:13px;color:var(--soft)}
+.src.live{color:var(--good)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px 16px;margin:14px 0}
+dt{font-size:13px;color:var(--soft)}
+dd{margin:0;font-weight:700;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.route{background:var(--raise);border-radius:6px;padding:11px 13px;font:14px/1.6 "B612 Mono",Consolas,monospace;overflow-wrap:anywhere}
+.route.wait{font-family:inherit;color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+details{margin-top:14px}summary{cursor:pointer;min-height:32px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font:13px/1.5 "B612 Mono",Consolas,monospace}
+th,td{text-align:left;padding:5px 14px 5px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--soft);font-weight:400}
+
+.web{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.addr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.addr .url{flex:1 1 180px;background:var(--raise);border-radius:6px;padding:10px 14px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+iframe{width:100%;height:100%;border:0;display:block;background:#111}
+.hole{min-height:0;background:#111;display:grid;place-items:center;color:#b4b5b2}
+#sbask{display:flex;gap:8px;flex:1 1 100%;align-items:center;flex-wrap:wrap}#sbask input{flex:0 1 260px}#sbask span{flex:0 1 auto}
+#cf{overflow-y:auto;height:100%;padding:22px 24px 32px}
+.apts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:28px;margin-top:20px;max-width:1100px}
+.apts svg{width:100%;height:260px;display:block;background:var(--raise);border-radius:8px;margin:12px 0}
+.apts svg line{stroke:var(--ink);stroke-width:5}
+.apts svg text{fill:var(--ink);font:700 13px "B612 Mono",monospace;text-anchor:middle;dominant-baseline:middle}
+.say{border-left:0;background:var(--raise);border-radius:8px;padding:14px 16px;max-width:72ch}
+
+#settings{overflow-y:auto;padding:26px 28px 40px}
+#settings form{display:grid;gap:18px;max-width:560px;margin-top:20px}
+label{display:grid;gap:5px;font-weight:700}
+label small{font-weight:400;font-size:13px;color:var(--soft)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+@media(max-width:860px){
+ body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
+ nav{grid-row:3;flex-direction:row;border-right:0;border-top:1px solid var(--line);padding:4px;justify-content:space-around}
+ nav button{flex:1;flex-direction:column;gap:2px;justify-content:center;font-size:13px;padding:5px 2px}
+ nav button:last-child{margin:0}
+ #bar svg{display:none}
+ #plan{grid-template:minmax(0,1fr) minmax(0,1.15fr)/minmax(0,1fr)}
+ #stage{grid-row:1;border-bottom:1px solid var(--line)}
+ #chat{grid-row:2;border:0}
+ #stage.has{overflow-y:auto;display:block}#stage.has #mapbox{height:170px}#stage.has #sheet{max-height:none}
+ #log{padding:12px 16px}#ask{padding:8px 16px}
+}
+@media(max-width:480px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header id="bar"><b>Preflight</b><span class="note" id="note">Preview build</span>
+<span id="ai" class="small soft" role="status"></span>
+<svg viewBox="0 0 112 40" aria-hidden="true"><path d="M14 20h10M51 15h10v10H51zM89 15l10 10M99 15L89 25"/></svg></header>
+<nav aria-label="Main">
+<button data-v="plan"><svg viewBox="0 0 24 24"><path d="M4 19c5 0 3-9 8-9s3 5 8-5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></svg>Plan</button>
+<button data-v="charts"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 17l6-6M9 11l6 6"/></svg>ChartFox</button>
+<button data-v="planner"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 9h18M6 7h.01"/></svg>Planner</button>
+<button data-v="simbrief" hidden><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM8 11h8M8 15h8M8 7h4"/></svg>SimBrief</button>
+<button data-v="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Settings</button>
+</nav>
+<main style="min-height:0">
+<section class="view" id="plan">
+ <div id="chat"><div id="log" role="log" aria-live="polite"></div>
+ <form id="ask"><input id="say" autocomplete="off" maxlength="300" aria-label="Your flight request" placeholder="Describe a flight"><button class="go">Send</button></form></div>
+ <div id="stage"><div id="mapbox"><canvas id="map" role="img" aria-label="Route map"></canvas><div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>
+ <div id="sheet" hidden></div></div>
+</section>
+<section class="view web" id="charts" hidden>
+ <div class="addr"><span id="cfgo" class="chips"></span><span class="url mono" id="cfurl">chartfox.org</span><a class="alt" id="cfopen" href="https://chartfox.org" target="_blank" rel="noopener">Open ChartFox</a></div>
+ <div id="cf"></div>
+</section>
+<section class="view web" id="planner" hidden>
+ <div class="addr"><span class="url mono" id="plurl">planner.flightsimulator.com</span><button class="alt" id="reload">Reload</button><a class="alt" id="plopen" href="https://planner.flightsimulator.com" target="_blank" rel="noopener">Open in its own tab</a></div>
+ <div id="frame"></div>
+</section>
+<section class="view web" id="simbrief" hidden>
+ <div class="addr"><button class="alt" data-back="simbrief">Back</button><span class="url mono" id="sburl">dispatch.simbrief.com</span><button class="alt" data-reload="simbrief">Reload</button><button class="go" id="sbshow">Show my plan</button>
+ <form id="sbask" hidden><span class="small">To bring the plan back by itself, the app needs your SimBrief username or Pilot ID.</span><input id="sbname" maxlength="60" autocomplete="off" aria-label="SimBrief username or Pilot ID"><button class="alt">Save</button></form>
+ <span id="sbmsg" class="small soft" role="status" style="flex:1 1 100%"></span></div>
+ <div class="hole">Opening SimBrief…</div>
+</section>
+<section class="view" id="settings" hidden>
+ <h2>Settings</h2>
+ <form id="prefs">
+  <label>SimBrief username or Pilot ID<small>Used to fetch your latest flight plan. No password is needed.</small><input id="p-sb" autocomplete="off" maxlength="60"></label>
+  <div class="row"><label>Home airport<small>Used when you don't say where from</small><input id="p-home" autocomplete="off" maxlength="60"></label>
+  <label>Usual aircraft<small>Used when you don't name one</small><select id="p-type"></select></label></div>
+  <div class="row"><label>Usual callsign<small>Offered first every time</small><input id="p-cs" autocomplete="off" maxlength="7"></label>
+  <label>Appearance<small>Dark, or day chart colours</small><select id="p-theme"><option value="dark">Dark</option><option value="light">Light</option></select></label></div>
+  <div class="acts" style="margin:0"><button class="go">Save settings</button><span id="saved" role="status" class="soft"></span></div>
+ </form>
+</section>
+</main>
+<script src="data.js"></script>
+<script src="routes.js"></script>
+<script src="brain.js"></script>
+<script src="llm.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const hm = m => Math.floor(m / 60) + ':' + String(Math.round(m) % 60).padStart(2, '0');
+const say = m => { const h = Math.floor(m / 60), r = Math.round(m) % 60; return [h && h + ' h', r && r + ' min'].filter(Boolean).join(' ') || '0 min'; };
+const TOWN = { EPKK: 'Kraków', EPGD: 'Gdańsk', EPPO: 'Poznań', EPWR: 'Wrocław', EPLL: 'Łódź', LSZH: 'Zürich', EPRZ: 'Rzeszów', ENML: 'Molde', ENEV: 'Harstad/Narvik', GCRR: 'Lanzarote', GCLP: 'Gran Canaria', GCXO: 'Tenerife North', GCTS: 'Tenerife South', FIMP: 'Mauritius', LGSR: 'Santorini', LGKR: 'Corfu', LEIB: 'Ibiza', LIEO: 'Olbia', ENHD: 'Haugesund', LFBT: 'Lourdes', LFBP: 'Pau', EGJJ: 'Jersey', LGIR: 'Heraklion', PHNL: 'Honolulu' };
+for (const [n, i] of Object.entries(CITY)) TOWN[i] = TOWN[i] || n.replace(/\b\w/g, c => c.toUpperCase());
+const town = a => TOWN[a.icao] || (a.city || a.name).replace(/\s*\(.*\)/, '').split(',')[0];
+
+// Inside the Windows app, real browsers sit on top of these screens
+const host = window.chrome && window.chrome.webview;
+const SITES = { charts: 'https://chartfox.org/', planner: 'https://planner.flightsimulator.com/', simbrief: 'https://dispatch.simbrief.com/' };
+const opened = {};
+let screen = 'plan';
+
+// Settings
+let prefs = { sb: '', home: 'EPKK', type: 'A320', cs: '', theme: 'dark' };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('preflight') || '{}')); } catch {}
+if (!BY[prefs.home]) prefs.home = 'EPKK';
+if (!TYPE[prefs.type]) prefs.type = 'A320';
+const store = () => { try { localStorage.setItem('preflight', JSON.stringify(prefs)); } catch {} };
+$('#p-type').innerHTML = [...TYPES].sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+function fill() {
+  $('#p-sb').value = prefs.sb; $('#p-home').value = prefs.home; $('#p-type').value = prefs.type; $('#p-cs').value = prefs.cs; $('#p-theme').value = prefs.theme;
+  document.documentElement.dataset.theme = prefs.theme;
+  if (host) host.postMessage({ do: 'theme', dark: prefs.theme !== 'light' });
+}
+$('#prefs').onsubmit = e => {
+  e.preventDefault();
+  const h = place($('#p-home').value), cs = $('#p-cs').value.trim().toUpperCase();
+  if (!h || !h.apt) { $('#saved').textContent = 'I can’t find that home airport. Try its ICAO code.'; return; }
+  if (cs && !okCs(cs)) { $('#saved').textContent = 'A callsign is 3 to 7 letters and numbers, starting with a letter.'; return; }
+  prefs = { sb: $('#p-sb').value.trim(), home: h.apt.icao, type: $('#p-type').value, cs, theme: $('#p-theme').value };
+  store(); fill(); draw(); sheet();
+  $('#saved').textContent = 'Saved. Home is ' + town(h.apt) + ' (' + h.apt.icao + ').';
+};
+
+// Screens
+function show(v) {
+  screen = v;
+  for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== v;
+  for (const b of document.querySelectorAll('nav button')) b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  if (v === 'charts') charts();
+  if (host) seat(); else if (v === 'planner' && !$('#frame iframe')) web();
+  if (v === 'simbrief') askName();
+  if (v === 'plan') size();
+  if (v === 'settings') { fill(); $('#saved').textContent = ''; }
+}
+document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); };
+function web() { $('#frame').innerHTML = '<iframe title="Microsoft Flight Simulator planner" src="https://planner.flightsimulator.com/" allow="fullscreen"></iframe>'; }
+$('#reload').onclick = () => host ? host.postMessage({ do: 'reload', site: 'planner' }) : web();
+// Tell the app where the browser goes, or that no browser is showing
+function seat() {
+  const h = document.querySelector('#' + screen + ' .hole');
+  if (!h) return host.postMessage({ do: 'hide' });
+  const b = h.getBoundingClientRect(), k = devicePixelRatio;
+  host.postMessage({ do: 'show', site: screen, x: b.left * k, y: b.top * k, w: b.width * k, h: b.height * k, url: opened[screen] ? '' : SITES[screen] });
+  opened[screen] = 1;
+}
+function visit(site, url) { opened[site] = 1; host.postMessage({ do: 'go', site, url }); }
+if (host) {
+  document.querySelector('#bar svg').remove(); document.querySelector('#bar').style.paddingRight = '16px';
+  document.querySelector('nav [data-v=simbrief]').hidden = false;
+  $('#cf').outerHTML = '<div class="hole" id="cf">Opening ChartFox…</div>'; $('#frame').outerHTML = '<div class="hole" id="frame">Opening the planner…</div>';
+  for (const [s, id] of [['charts', '#cfopen'], ['planner', '#plopen']]) {
+    const back = document.createElement('button'); back.className = 'alt'; back.dataset.back = s; back.textContent = 'Back';
+    $('#' + s + ' .addr').prepend(back); $(id).remove();
+  }
+  const rl = document.createElement('button'); rl.className = 'alt'; rl.dataset.reload = 'charts'; rl.textContent = 'Reload'; $('#charts .addr').append(rl);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-back],[data-reload]');
+    if (b) host.postMessage(b.dataset.back ? { do: 'back', site: b.dataset.back } : { do: 'reload', site: b.dataset.reload });
+  });
+  host.addEventListener('message', e => {
+    const m = e.data;
+    if (m.url) $({ charts: '#cfurl', planner: '#plurl', simbrief: '#sburl' }[m.site]).textContent = m.url.replace(/^https:\/\//, '').split(/[?#]/)[0];
+  });
+  new ResizeObserver(seat).observe(document.body);
+  for (const h of document.querySelectorAll('.hole')) new ResizeObserver(() => { if (screen === h.parentNode.id) seat(); }).observe(h);
+}
+
+// Map
+const cv = $('#map'), cx = cv.getContext('2d');
+const mx = lon => (lon + 180) / 360, my = lat => { const s = Math.sin(Math.max(-85, Math.min(85, lat)) * rad); return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+const world = new Path2D();
+for (const r of LAND) { for (let i = 0; i < r.length; i += 2) i ? world.lineTo(mx(r[i]), my(r[i + 1])) : world.moveTo(mx(r[0]), my(r[1])); world.closePath(); }
+let view = { x: .54, y: .32, k: 2600 }, plan = null, options = [], W = 0, H = 0;
+function size() {
+  const b = $('#mapbox').getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (!b.width) return;
+  const first = !W;
+  W = b.width; H = b.height; cv.width = W * d; cv.height = H * d;
+  first && !plan ? home() : frame();
+}
+function home() { const a = BY[prefs.home]; view = { x: mx(a.lon), y: my(a.lat), k: Math.max(W, 700) * 4.2 }; draw(); }
+const px = (lon, lat) => [(mx(lon) - view.x) * view.k + W / 2, (my(lat) - view.y) * view.k + H / 2];
+function arc(a, b) {
+  const v = p => [Math.cos(p.lat * rad) * Math.cos(p.lon * rad), Math.cos(p.lat * rad) * Math.sin(p.lon * rad), Math.sin(p.lat * rad)];
+  const A = v(a), B = v(b), w = nm(a, b) / 3440.065, out = [];
+  for (let i = 0; i <= 80; i++) {
+    const t = i / 80, s = Math.sin((1 - t) * w) / Math.sin(w), u = Math.sin(t * w) / Math.sin(w), p = A.map((q, j) => q * s + B[j] * u);
+    out.push({ lon: Math.atan2(p[1], p[0]) / rad, lat: Math.atan2(p[2], Math.hypot(p[0], p[1])) / rad });
+  }
+  return out;
+}
+// Keep longitudes continuous when a route crosses the date line
+function unwrap(pts) { let last = null; return pts.map(p => { let lon = p.lon; if (last !== null) { while (lon - last > 180) lon -= 360; while (lon - last < -180) lon += 360; } last = lon; return { ...p, lon }; }); }
+function lines() {
+  if (plan) return [{ pts: unwrap(plan.fixes ? [{ lat: plan.o.lat, lon: plan.o.lon }, ...plan.fixes, { lat: plan.d.lat, lon: plan.d.lon }] : arc(plan.o, plan.d)), main: 1 }];
+  return options.map(x => ({ pts: unwrap(arc(x.o, x.apt)) }));
+}
+function frame() {
+  const p = lines().flatMap(l => l.pts);
+  if (!p.length || !W) return draw();
+  const xs = p.map(q => mx(q.lon)), ys = p.map(q => my(q.lat)), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys);
+  view = { x: (a + b) / 2, y: (c + d) / 2, k: Math.max(W, Math.min(9e4, (W - Math.min(170, W * .4)) / (b - a || 1e-6), (H - Math.min(130, H * .45)) / (d - c || 1e-6))) };
+  draw();
+}
+function draw() {
+  if (!W) return;
+  const css = getComputedStyle(document.documentElement), c = n => css.getPropertyValue(n).trim(), d = devicePixelRatio || 1;
+  cx.setTransform(d, 0, 0, d, 0, 0);
+  cx.fillStyle = c('--sea'); cx.fillRect(0, 0, W, H);
+  for (const o of [-1, 0, 1]) {
+    const x0 = (o - view.x) * view.k + W / 2;
+    if (x0 > W || x0 + view.k < 0) continue;
+    cx.save(); cx.translate(x0, -view.y * view.k + H / 2); cx.scale(view.k, view.k);
+    cx.fillStyle = c('--land'); cx.fill(world, 'evenodd'); cx.strokeStyle = c('--edge'); cx.lineWidth = .8 / view.k; cx.stroke(world); cx.restore();
+  }
+  const used = [], hit = b => used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]);
+  const text = (s, x, y, col, font, must) => {
+    cx.font = font; const w = cx.measureText(s).width;
+    for (const [dx, dy] of [[9, 4], [-w - 9, 4], [-w / 2, -11], [-w / 2, 21]]) {
+      const b = [x + dx - 2, y + dy - 13, x + dx + w + 2, y + dy + 4];
+      if (b[0] < 4 || b[2] > W - 4 || b[1] < 2 || b[3] > H - 2 || hit(b)) continue;
+      used.push(b); cx.lineWidth = 4; cx.lineJoin = 'round'; cx.strokeStyle = c('--land'); cx.strokeText(s, x + dx, y + dy); cx.fillStyle = col; cx.fillText(s, x + dx, y + dy); return;
+    }
+    if (must) { cx.fillStyle = col; cx.fillText(s, Math.min(W - w - 4, Math.max(4, x + 9)), y + 4); }
+  };
+  const mono = '"B612 Mono",Consolas,monospace', ends = [];
+  for (const l of lines()) {
+    cx.beginPath(); l.pts.forEach((p, i) => { const [x, y] = px(p.lon, p.lat); i ? cx.lineTo(x, y) : cx.moveTo(x, y); });
+    cx.strokeStyle = c('--route'); cx.lineWidth = l.main ? 3 : 2; cx.setLineDash(plan && plan.fixes ? [] : [9, 6]); cx.stroke(); cx.setLineDash([]);
+    ends.push(l.pts[0], l.pts[l.pts.length - 1]);
+  }
+  const mark = plan ? [plan.o, plan.d] : options.length ? [options[0].o, ...options.map(x => x.apt)] : [BY[prefs.home]];
+  const at = a => { const e = ends.find(p => Math.abs(p.lat - a.lat) < .01 && Math.abs((((p.lon - a.lon) % 360) + 360) % 360) % 359.99 < .02); return px(e ? e.lon : a.lon, a.lat); };
+  for (const a of mark) {
+    const [x, y] = at(a);
+    cx.beginPath(); cx.arc(x, y, 5.5, 0, 7); cx.fillStyle = c('--ink'); cx.fill(); cx.lineWidth = 2.5; cx.strokeStyle = c('--route'); cx.stroke();
+    used.push([x - 7, y - 7, x + 7, y + 7]);
+  }
+  for (const a of mark) { const [x, y] = at(a); text(a.icao, x, y, c('--ink'), '700 15px ' + mono, 1); }
+  if (plan && plan.fixes) for (const p of lines()[0].pts.slice(1, -1)) {
+    const [x, y] = px(p.lon, p.lat);
+    if (x < 0 || y < 0 || x > W || y > H) continue;
+    cx.fillStyle = c('--route'); cx.beginPath(); cx.moveTo(x, y - 5); cx.lineTo(x + 5, y + 4); cx.lineTo(x - 5, y + 4); cx.fill();
+    text(p.ident, x, y, c('--ink'), '13px ' + mono);
+  }
+  const min = view.k > 14000 ? 0 : 1;
+  if (view.k > 2200) for (const a of APT) {
+    if (a.big < min || mark.includes(a)) continue;
+    const [x, y] = px(a.lon, a.lat);
+    if (x < 0 || y < 0 || x > W || y > H) continue;
+    cx.fillStyle = c('--soft'); cx.beginPath(); cx.arc(x, y, 1.8, 0, 7); cx.fill();
+    if (view.k > 6500) text(a.icao, x, y, c('--soft'), '13px ' + mono);
+  }
+}
+function zoom(f, x = W / 2, y = H / 2) {
+  const k = Math.max(Math.max(W, 300), Math.min(2e5, view.k * f)), wx = view.x + (x - W / 2) / view.k, wy = view.y + (y - H / 2) / view.k;
+  view = { k, x: wx - (x - W / 2) / k, y: wy - (y - H / 2) / k }; draw();
+}
+$('#zin').onclick = () => zoom(1.6); $('#zout').onclick = () => zoom(1 / 1.6);
+$('#fit').onclick = () => plan || options.length ? frame() : home();
+cv.addEventListener('wheel', e => { e.preventDefault(); const b = cv.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0015), e.clientX - b.left, e.clientY - b.top); }, { passive: false });
+const fingers = new Map();
+cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); };
+cv.onpointermove = e => {
+  const p = fingers.get(e.pointerId); if (!p) return;
+  if (fingers.size === 2) {
+    const o = [...fingers].find(q => q[0] !== e.pointerId)[1], b = cv.getBoundingClientRect(), was = Math.hypot(p[0] - o[0], p[1] - o[1]), now = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
+    if (was > 5) zoom(now / was, (e.clientX + o[0]) / 2 - b.left, (e.clientY + o[1]) / 2 - b.top);
+  } else { view.x -= (e.clientX - p[0]) / view.k; view.y -= (e.clientY - p[1]) / view.k; draw(); }
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+};
+cv.onpointerup = cv.onpointercancel = e => fingers.delete(e.pointerId);
+const watch = new ResizeObserver(() => size()); watch.observe($('#mapbox'));
+
+// Flight sheet
+function sheet() {
+  const s = $('#sheet'); s.hidden = !plan; $('#stage').classList.toggle('has', !!plan);
+  $('#note').textContent = plan ? `${plan.callsign}  ${plan.o.icao} to ${plan.d.icao}` : host ? '' : 'Preview build';
+  if (!plan) return;
+  const p = plan, L = p.live, by = flownBy(p.o, p.d);
+  const facts = L ? [['Callsign', p.callsign], ['Aircraft', L.type], ['Distance', L.dist + ' nm'], ['Flight time', hm(L.min)], ['Cruise', 'FL' + L.fl], ['Block fuel', L.fuel], ['Runways', L.rwys], ['Alternate', L.altn]]
+    : [['Callsign', p.callsign], ['Aircraft', TYPE[p.type].name], ['Direct distance', p.dist + ' nm'], ['Flight time', '~' + hm(p.min)], ['Cruise', '~FL' + String(p.fl).padStart(3, '0')], ['Longest runway', p.d.len.toLocaleString('en') + ' ft']];
+  s.innerHTML = `<div class="top"><h2>${esc(town(p.o))}<em>to</em>${esc(town(p.d))}</h2><span class="src ${L ? 'live' : ''}">${L ? 'From your SimBrief, AIRAC ' + esc(L.airac) : 'Estimate, not from SimBrief yet'}</span></div>
+  <dl>${facts.map(f => `<div><dt>${f[0]}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl>
+  ${L ? `<div class="route">${esc(p.o.icao)} ${esc(L.route)} ${esc(p.d.icao)}</div>` : '<div class="route wait">The airway route, fuel and alternate come from SimBrief. The dashed line is the direct path.</div>'}
+  <p class="small soft" style="margin-top:10px">${by ? 'Real flights on record: ' + esc(by) + '. ' : 'No airline in the route list flies this one. '}Route list from ${ROUTES_DATE}, which can include past flights.</p>
+  <div class="acts">${L ? '' : `<a class="go" id="gen" href="${esc(dispatchUrl({ type: p.type, from: p.o.icao, to: p.d.icao, callsign: p.callsign }))}" target="_blank" rel="noopener">Generate in SimBrief</a>`}
+  <button class="alt" id="pull">${L ? 'Refresh from SimBrief' : 'Show my generated plan'}</button><button class="alt" id="tocharts">Charts</button></div>
+  <p id="pullmsg" role="status" class="small" style="margin-top:10px"></p>
+  ${L && p.fixes.length ? `<details><summary>Waypoints (${p.fixes.length})</summary><div class="scroll"><table><tr><th>Fix</th><th>Via</th><th>Altitude</th></tr>${p.fixes.map(f => `<tr><td>${esc(f.ident)}</td><td>${esc(f.via)}</td><td>${f.alt ? f.alt.toLocaleString('en') + ' ft' : ''}</td></tr>`).join('')}</table></div></details>` : ''}`;
+  if (host && $('#gen')) $('#gen').onclick = e => { e.preventDefault(); generate(e.currentTarget.href); };
+  $('#pull').onclick = pull; $('#tocharts').onclick = () => show('charts');
+}
+
+// Real SimBrief fetch
+const txt = v => typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+function readOfp(j) {
+  const end = q => { const known = BY[txt(q.icao_code)]; return known || { icao: txt(q.icao_code), name: txt(q.name), city: txt(q.name), cc: '', lat: +q.pos_lat, lon: +q.pos_long, elev: +q.elevation || 0, rwys: [], len: 0 }; };
+  const o = end(j.origin), d = end(j.destination), g = j.general;
+  if (![o.lat, o.lon, d.lat, d.lon].every(Number.isFinite)) throw Error('no positions');
+  const fx = [].concat(j.navlog?.fix || []).map(f => ({ ident: txt(f.ident), via: txt(f.via_airway), alt: +f.altitude_feet || 0, lat: +f.pos_lat, lon: +f.pos_long }))
+    .filter(f => Number.isFinite(f.lat) && Number.isFinite(f.lon) && f.ident !== d.icao);
+  const al = [].concat(j.alternate || [])[0];
+  return { o, d, type: txt(j.aircraft?.icaocode || j.aircraft?.icao_code), callsign: txt(j.atc?.callsign) || txt(g.icao_airline) + txt(g.flight_number), fixes: fx,
+    live: { type: txt(j.aircraft?.name) || txt(j.aircraft?.icaocode), dist: Math.round(+g.route_distance || +g.air_distance || nm(o, d)), min: Math.round((+j.times?.est_time_enroute || 0) / 60), fl: String(Math.round((+g.initial_altitude || 0) / 100)).padStart(3, '0'),
+      fuel: (+j.fuel?.plan_ramp || 0).toLocaleString('en') + ' ' + (txt(j.params?.units).toLowerCase() || 'kg'), rwys: (txt(j.origin.plan_rwy) || '?') + ' / ' + (txt(j.destination.plan_rwy) || '?'), altn: txt(al?.icao_code) || 'None', route: txt(g.route) || 'DCT', airac: txt(j.params?.airac) || 'unknown' } };
+}
+async function latest() {
+  const r = await fetch('https://www.simbrief.com/api/xml.fetcher.php?json=1&' + (/^\d+$/.test(prefs.sb) ? 'userid=' : 'username=') + encodeURIComponent(prefs.sb), { signal: AbortSignal.timeout(20000) });
+  return r.json();
+}
+// In the app: open SimBrief with the flight filled in, then watch for the finished plan
+let watching = null;
+function askName() { $('#sbask').hidden = !!prefs.sb; }
+$('#sbask').onsubmit = e => { e.preventDefault(); const v = $('#sbname').value.trim(); if (!v) return; prefs.sb = v; store(); askName(); $('#sbmsg').textContent = 'Saved. ' + (watching ? 'Waiting for your plan.' : ''); };
+async function generate(url) {
+  const me = watching = { plan, since: Date.now(), old: undefined };
+  $('#sbmsg').textContent = `Sign in if asked, then press Generate on the page. ${plan.o.icao} to ${plan.d.icao} comes back here by itself.`;
+  visit('simbrief', url); show('simbrief');
+  while (watching === me && plan === me.plan && Date.now() - me.since < 36e5) {
+    if (prefs.sb) try {
+      const j = await latest(), id = txt(j.params?.request_id);
+      if (watching !== me || plan !== me.plan) return;
+      if (/unknown/i.test(txt(j.fetch?.status))) { $('#sbmsg').textContent = 'SimBrief doesn’t know “' + prefs.sb + '”. Check the name.'; prefs.sb = ''; store(); askName(); }
+      else if (!j.origin) me.old = me.old ?? '';
+      else {
+        const made = +txt(j.params?.time_generated) * 1000, fresh = me.old === undefined ? made > me.since - 6e4 : id !== me.old;
+        me.old = me.old ?? (fresh ? '' : id);
+        const n = fresh && readOfp(j);
+        if (n && n.o.icao === me.plan.o.icao && n.d.icao === me.plan.d.icao) { watching = null; $('#sbmsg').textContent = ''; land(n); show('plan'); return; }
+      }
+    } catch (e) { console.warn('simbrief', e); }
+    await new Promise(r => setTimeout(r, 8000));
+  }
+}
+$('#sbshow').onclick = () => { show('plan'); if (plan) pull(); else bot('Plan a flight first, then I can show your SimBrief plan for it.'); };
+async function pull() {
+  const m = $('#pullmsg');
+  if (!prefs.sb) {
+    m.innerHTML = '<form id="sbf" style="display:flex;gap:8px;max-width:460px"><input id="sbn" maxlength="60" autocomplete="off" placeholder="SimBrief username or Pilot ID" aria-label="SimBrief username or Pilot ID"><button class="go">Fetch</button></form>';
+    m.scrollIntoView({ block: 'nearest' }); $('#sbn').focus();
+    $('#sbf').onsubmit = e => { e.preventDefault(); prefs.sb = $('#sbn').value.trim(); if (prefs.sb) { store(); pull(); } };
+    return;
+  }
+  m.textContent = 'Fetching your latest SimBrief plan…';
+  const asked = plan;
+  try {
+    const j = await latest();
+    if (plan !== asked) return;
+    if (!j.origin || !j.destination || !j.general) {
+      const why = txt(j.fetch?.status).replace(/^Error:\s*/, '');
+      m.textContent = /unknown/i.test(why) ? 'SimBrief doesn’t know “' + prefs.sb + '”. Check it in Settings.' : 'SimBrief has no plan to show: ' + (why || 'no answer') + '.';
+      if (/unknown/i.test(why)) { prefs.sb = ''; store(); }
+      return;
+    }
+    const n = readOfp(j);
+    if (n.o.icao !== asked.o.icao || n.d.icao !== asked.d.icao) {
+      m.innerHTML = `Your latest SimBrief plan is ${esc(n.o.icao)} to ${esc(n.d.icao)}, not this flight. Generate this one first, or <button class="alt" id="use">show that plan</button>`;
+      $('#use').onclick = () => land(n); return;
+    }
+    land(n);
+  } catch { if (plan === asked && $('#pullmsg')) $('#pullmsg').textContent = 'I couldn’t reach SimBrief. Check your connection and try again.'; }
+}
+function land(n) { watching = null; plan = n; options = []; req = { from: n.o.icao, to: n.d.icao, type: TYPE[n.type] ? n.type : prefs.type, callsign: n.callsign }; stage = 'done'; sheet(); size(); bot('Your SimBrief plan is on the map: ' + n.o.icao + ' to ' + n.d.icao + ', ' + hm(n.live.min) + ' at FL' + n.live.fl + '.'); }
+
+// Charts
+let chartsFor = '';
+function charts() {
+  const list = plan ? [plan.o, plan.d] : [BY[prefs.home]];
+  const url = 'https://chartfox.org/' + list[list.length - 1].icao;
+  if (host) {
+    $('#cfgo').innerHTML = list.map(a => `<button class="chip mono">${esc(a.icao)}</button>`).join('');
+    $('#cfgo').querySelectorAll('button').forEach((b, i) => b.onclick = () => visit('charts', 'https://chartfox.org/' + list[i].icao));
+    if (chartsFor !== url) { chartsFor = url; visit('charts', url); }
+    return;
+  }
+  $('#cfurl').textContent = url.slice(8); $('#cfopen').href = url;
+  $('#cf').innerHTML = `<h2>${plan ? 'Charts for this flight' : 'Charts for your home airport'}</h2>
+  <p class="say" style="margin-top:14px">ChartFox doesn’t allow itself to be shown inside another web page, so this preview opens it in a tab. In the exe, ChartFox itself fills this space and keeps you signed in.</p>
+  <div class="apts">${list.map(a => `<div><h3>${esc(a.icao)} ${esc(a.name)}</h3>${layout(a)}<p class="small soft">Runway layout only, north up. Elevation ${a.elev.toLocaleString('en')} ft.</p>
+  <p style="margin-top:12px"><a class="go" href="https://chartfox.org/${esc(a.icao)}" target="_blank" rel="noopener">${esc(a.icao)} on ChartFox</a></p></div>`).join('')}</div>`;
+}
+function layout(a) {
+  const r = a.rwys.filter(x => x.length > 6); if (!r.length) return '<p class="soft">No runway positions for this airport.</p>';
+  const cs = Math.cos(a.lat * rad), P = r.map(x => [x[4] * cs, -x[3], x[6] * cs, -x[5], x[0], x[1]]);
+  const X = P.flatMap(p => [p[0], p[2]]), Y = P.flatMap(p => [p[1], p[3]]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), k = Math.min(270 / (x1 - x0 || 1e-9), 180 / (y1 - y0 || 1e-9));
+  const fx = x => 180 + (x - (x0 + x1) / 2) * k, fy = y => 130 + (y - (y0 + y1) / 2) * k;
+  return `<svg viewBox="0 0 360 260" role="img" aria-label="Runways at ${esc(a.icao)}">` + P.map(p => { const [a1, b1, a2, b2] = [fx(p[0]), fy(p[1]), fx(p[2]), fy(p[3])], l = Math.hypot(a2 - a1, b2 - b1) || 1, u = (a2 - a1) / l * 20, v = (b2 - b1) / l * 20;
+    return `<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}"/><text x="${a1 - u}" y="${b1 - v}">${esc(p[4])}</text><text x="${a2 + u}" y="${b2 + v}">${esc(p[5])}</text>`; }).join('') + '</svg>';
+}
+
+// Conversation
+let req = {}, stage = 'new', seen = [], lastWarn = '';
+const okCs = s => /^[A-Z][A-Z0-9]{2,6}$/.test(s);
+const NOTCS = /^(yes|yeah|okay|sure|first|second|third|please|what|help|maybe|nothing|none|idk|why|how|when|where|who|stop|back|next|test|good|great|nice|cool)$/;
+const log = $('#log');
+function add(el) { for (const g of log.querySelectorAll('.chips,.picks')) g.classList.add('used'), g.querySelectorAll('button').forEach(b => b.disabled = true); log.append(el); log.scrollTop = log.scrollHeight; }
+function line(cls, t) { const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = t; add(d); }
+const bot = t => line('bot', t);
+function chips(list) {
+  const d = document.createElement('div'); d.className = 'chips';
+  for (const c of list) { const b = document.createElement('button'); b.className = 'chip'; b.textContent = c; b.onclick = () => talk(c); d.append(b); }
+  log.append(d); log.scrollTop = log.scrollHeight;
+}
+function clearMap() { plan = null; options = []; sheet(); }
+const type = () => TYPE[req.type] || TYPE[prefs.type];
+const an = t => (/^(A|E|MD|8)/.test(t.name) ? 'an ' : 'a ') + t.name;
+
+// Waits for the offline model, or falls back to the rules when it isn't running
+let ai = false, busy = false;
+async function watchModel() {
+  const was = ai; ai = await modelReady();
+  if (ai && !was) { $('#ai').textContent = 'Offline AI starting'; try { await ask('hello', 'Nothing planned yet.'); } catch {} }
+  $('#ai').textContent = ai ? 'Offline AI ready' : 'Offline AI not running';
+  setTimeout(watchModel, ai ? 15000 : 2000);
+}
+const situation = () => stage === 'pick' ? 'Options: ' + options.map((x, i) => i + 1 + ' ' + town(x.apt) + ' in ' + (COUNTRIES[x.apt.cc] || '')).join(', ') + '.'
+  : { callsign: 'Asked for a callsign.', from: 'Asked for the departure city.', to: 'Asked for the arrival city.', done: 'Flight is set up.' }[stage] || 'Nothing planned yet.';
+async function understand(text) {
+  if (!ai) return parse(text);
+  const d = document.createElement('div'); d.className = 'msg think'; d.setAttribute('aria-label', 'Thinking'); d.innerHTML = '<i></i><i></i><i></i>'; add(d);
+  try { return check(text, await ask(text, situation())); }
+  catch (e) { console.warn('model', e); return parse(text); }
+  finally { d.remove(); }
+}
+
+async function talk(raw) {
+  const text = raw.trim(); if (!text || busy) return;
+  busy = true;
+  try { await answer(text); } finally { busy = false; $('#say').focus({ preventScroll: true }); }
+}
+async function answer(text) {
+  line('me', text);
+  const t = norm(text), one = text.toUpperCase().replace(/[\s-]/g, '');
+  if (/^(start over|new flight|reset|cancel)\W*$/.test(t)) { req = {}; seen = []; stage = 'new'; clearMap(); draw(); bot('Cleared. Where would you like to fly?'); return; }
+  if (/^(hi|hello|hey|czesc|thanks|thank you|dzieki)( there| a lot| very much)?\W*$/.test(t)) { bot(/than|dzie/.test(t) ? 'You’re welcome.' : 'Hello. Tell me a route, or what kind of flight you’d like.'); return; }
+  const quick = (stage === 'callsign' && okCs(one) && /\d/.test(one) && text.split(/\s+/).length <= 2 && !aircraft(t)) || (stage === 'pick' && /^(the )?([123]|first|second|third)( one)?\W*$/.test(t)) || /^show others$/.test(t);
+  const r = quick ? parse(text) : await understand(text), empty = !Object.keys(r).some(k => !['unknown', 'intent', 'option', 'cap'].includes(k));
+  if (r.intent === 'reset' && empty) { req = {}; seen = []; stage = 'new'; clearMap(); draw(); bot('Cleared. Where would you like to fly?'); return; }
+  if (r.intent === 'chat' && !(r.from && r.to) && !r.callsign && !r.min && !r.tag && !r.type) {
+    bot('I only plan flights, so I can’t help with that one. Give me a route, or describe a flight you’d enjoy.'); if (stage === 'callsign') chips(callsigns(BY[req.from], BY[req.to], prefs.cs)); return;
+  }
+  if ((stage === 'done' || stage === 'callsign') && !r.from && !r.to && /\b(back|return|z powrotem)\b/.test(t) && !r.min && !r.tag) { req = { from: req.to, to: req.from, type: req.type }; return next(); }
+  if ((stage === 'done' || stage === 'callsign') && !(r.from && r.to) && (r.from || r.to) && !r.min && !r.tag && /\b(instead|actually|rather|change|wait|make it|jednak)\b/.test(t)) {
+    for (const k of ['from', 'to', 'type', 'callsign']) if (r[k]) req[k] = r[k]; return next();
+  }
+  if (stage === 'callsign' && !(r.from || r.to || r.callsign || r.min || r.tag)) {
+    if (/^(any|random|you pick|you choose|whatever|surprise me)\b/.test(t)) return finish(callsigns(BY[req.from], BY[req.to], prefs.cs)[0]);
+    if (/\b(other|others|different|another|back)\b/.test(t) && (req.tag || req.min || req.country)) { delete req.to; return offer(true); }
+    if (okCs(one) && !NOTCS.test(t) && text.split(/\s+/).length <= 2 && !(r.type && !/\d$/.test(one.slice(3)))) { if (!r.type || /^[A-Z]{3}\d/.test(one)) return finish(one); }
+    if (empty) { bot('A callsign is 3 to 7 letters and numbers, starting with a letter, like LOT123.'); chips(callsigns(BY[req.from], BY[req.to], prefs.cs)); return; }
+  }
+  if (stage === 'pick') {
+    if (empty && (r.intent === 'more' || /\b(other|others|more|different|else|another)\b/.test(t))) return offer(true);
+    const n = t.match(/^(?:the |option |number )*(1|2|3|first|second|third)(?: one)?\W*$/) || t.match(/\b(?:number|option|nr) (1|2|3|one|two|three)\b/) || t.match(/\bthe (first|second|third)\b/);
+    if (n) { const x = options[{ 1: 0, 2: 1, 3: 2, one: 0, two: 1, three: 2, first: 0, second: 1, third: 2 }[n[1]]]; if (x) return choose(x.apt.icao); }
+    const named = options.find(x => said(town(x.apt), text) || said(x.apt.icao, text));
+    if (named && !r.min && !r.type && !r.tag && !r.from) return choose(named.apt.icao);
+    if (r.intent === 'choose' && r.option && options[r.option - 1] && !r.min && !r.tag && !r.from && !r.to) return choose(options[r.option - 1].apt.icao);
+    const p = place(text.replace(/^(i(ll| will)? (take|pick|choose|like)|let s go to|go to|lets go( to)?)\s+/i, ''));
+    if (p && p.apt && empty) return choose(p.apt.icao);
+  }
+  if (stage === 'done' && /^[A-Z]{3}\d[A-Z0-9]{0,3}$/.test(one)) return finish(one);
+  if ((stage === 'from' || stage === 'to') && !r.from && !r.to && !r.tag && !r.min && !r.type) {
+    const p = place(text);
+    if (p && p.apt) { req[stage] = p.apt.icao; return next(p.guess ? p.apt : null); }
+    if (p && p.country && stage === 'to') { req.country = p.country; return next(); }
+  }
+  // A real flight named by its callsign, such as "LOT3921"
+  if (!r.from && !r.to && !r.min && !r.tag && !r.country && (['new', 'from', 'to', 'pick'].includes(stage) || /\b(fly|flight|plan|do)\b/.test(t))) {
+    const c = r.callsign || spoken(text) || (text.toUpperCase().match(/\b([A-Z]{3}) ?(\d[A-Z0-9]{0,3})\b/) || []).slice(1).join(''), f = c && flightOf(c);
+    if (f) { req = { from: f.from, to: f.to, callsign: c, type: r.type }; bot(`${c} is on record as a real ${f.name} flight from ${town(BY[f.from])} to ${town(BY[f.to])}.`); return next(); }
+  }
+  if (r.unknown && !(r.from && r.to)) {
+    if (r.from || r.to || r.type || r.callsign) req = { ...r };
+    const u = r.unknown[0]; stage = u.w; clearMap(); draw();
+    bot(`I can’t find an airport called “${u.name}”. What’s its ICAO code, or the nearest big city?`); return;
+  }
+  if (empty) {
+    bot(stage === 'done' ? 'I can change the aircraft or callsign, or plan a new flight. What would you like?' : 'I didn’t catch a flight in that. Try a route, or a length and the kind of arrival you want.');
+    if (stage !== 'done') chips(SAMPLES); return;
+  }
+  if ((stage === 'done' || stage === 'callsign') && r.min && !r.from && !r.to && req.from && /\b(shorter|longer|make it|instead)\b/.test(t)) {
+    req = { from: req.from, type: r.type || req.type, tag: r.tag || req.tag, country: r.country || req.country, min: r.min, cap: r.cap }; return offer();
+  }
+  // Small changes to the flight on screen
+  if ((stage === 'done' || stage === 'callsign') && !r.from && !r.to && !r.min && !r.tag && !r.country) {
+    if (r.type) req.type = r.type;
+    if (r.callsign) req.callsign = r.callsign;
+    return next();
+  }
+  if (!(r.from && r.to) && !(stage === 'pick' && r.from) && (stage === 'pick' || stage === 'from' || stage === 'to')) {
+    req = { ...req, ...r }; delete req.unknown;
+    if (r.min && !r.cap) delete req.cap;
+    if (r.tag || r.min || r.country) seen = [];
+  } else { req = r; seen = []; }
+  next();
+}
+
+function next(guess) {
+  delete req.unknown;
+  if (guess) bot(`I took that as ${town(guess)} (${guess.icao}).`);
+  if (req.fromCountry && !req.from) { stage = 'from'; clearMap(); draw(); bot(`Which airport in ${COUNTRIES[req.fromCountry]} are you leaving from?`); delete req.fromCountry; return; }
+  if (req.to && !req.from) { stage = 'from'; clearMap(); draw(); bot(`${town(BY[req.to])} it is. Where are you leaving from?`); chips([town(BY[prefs.home])]); return; }
+  if (req.from && !req.to && !req.min && !req.tag && !req.country) { stage = 'to'; clearMap(); draw(); bot(`Leaving from ${town(BY[req.from])}. Where to? You can also give me a flight time or a kind of place.`); chips(['2 hours', 'Near mountains', 'An island']); return; }
+  if (!req.from && !req.to && !req.min && !req.tag && !req.country) {
+    if (req.type) { stage = 'from'; bot(`${TYPE[req.type].name}, good. Where are you leaving from?`); chips([town(BY[prefs.home])]); } return;
+  }
+  if (!req.to) return offer();
+  const o = BY[req.from], d = BY[req.to];
+  if (o === d) { stage = 'to'; delete req.to; clearMap(); draw(); bot('That’s the same airport twice. Where would you like to land?'); return; }
+  let t = type(), e = estimate(o, d, t);
+  if (!req.type && e.dist > t.range) {
+    const big = TYPE.B789;
+    if (e.dist <= big.range && o.len >= big.rwy && d.len >= big.rwy) { bot(`That’s too far for your usual ${t.name}, so I’ve put you in a ${big.name}.`); req.type = big.id; t = big; e = estimate(o, d, t); }
+  }
+  options = [{ o, apt: d }]; plan = null; sheet(); size();
+  const warn = [];
+  if (e.dist > t.range) warn.push(`it’s ${e.dist.toLocaleString('en')} nm, further than ${an(t)} normally flies (about ${t.range.toLocaleString('en')} nm)`);
+  for (const a of [o, d]) if (a.len < t.rwy) warn.push(`the longest runway at ${a.icao} is ${a.len.toLocaleString('en')} ft, short for ${an(t)}`);
+  const w = warn.join(', and '), again = w === lastWarn; lastWarn = w;
+  if (w && !again) bot('One warning: ' + w + '. You can name another aircraft.');
+  if (req.callsign) return finish(req.callsign);
+  stage = 'callsign';
+  bot(`${town(o)} (${o.icao}) to ${town(d)} (${d.icao}) in ${an(t)}, about ${say(e.min)}. ${flownBy(o, d) ? flownBy(o, d) + (real(o, d).length > 1 ? ' have' : ' has') + ' flown this for real, so these callsigns are real.' : 'No airline in my route list flies this one, so these callsigns are made up.'} Which one would you like?`);
+  chips(callsigns(o, d, prefs.cs));
+}
+
+function offer(more) {
+  let t = type(); const o = BY[req.from] || BY[prefs.home];
+  if (!more) seen = [];
+  let s = suggest(req, o, t, seen);
+  if (!req.type && !seen.length && (!s.list.length || (!s.exact && req.min > minutes(t.range * .8, t)))) {
+    const s2 = suggest(req, o, TYPE.B789, seen);
+    if (s2.list.length) { bot(`Your usual ${t.name} doesn’t reach that far, so I looked with a 787-9.`); req.type = 'B789'; t = TYPE.B789; s = s2; }
+  }
+  if (!s.list.length && seen.length) { seen = []; s = suggest(req, o, t, seen); bot('That was all of them, so here are the first ones again.'); }
+  const kind = { m: 'near mountains', i: 'on an island', c: 'on the coast' }[req.tag];
+  if (!s.list.length) { stage = 'to'; clearMap(); draw(); bot(`I found nothing${kind ? ' ' + kind : ''}${req.country ? ' in ' + COUNTRIES[req.country] : ''} that ${an(t)} can reach from ${town(o)}. Try another aircraft or name a destination.`); return; }
+  seen.push(...s.list.map(x => x.apt.icao));
+  options = s.list.map(x => ({ ...x, o })); plan = null; stage = 'pick'; sheet(); size();
+  const what = [req.min && (req.cap ? 'up to ' : 'about ') + say(req.min), kind, req.country && 'in ' + COUNTRIES[req.country]].filter(Boolean).join(', ');
+  bot(`${s.exact ? '' : 'Nothing matches that length exactly, so these are the closest. '}From ${town(o)}${req.from ? '' : ', your home airport,'} in ${an(t)}${what ? ': ' + what : ''}. Which one?`);
+  const box = document.createElement('div'); box.className = 'picks';
+  for (const x of options) {
+    const b = document.createElement('button'); b.className = 'pick';
+    b.innerHTML = `<strong>${esc(town(x.apt))} (${x.apt.icao})<span class="mono">~${hm(x.min)}</span></strong>${x.why ? `<span class="small soft">${esc(x.why)}</span>` : `<span class="small soft">${esc(COUNTRIES[x.apt.cc] || '')}, ${x.dist} nm</span>`}${x.flown ? `<br><span class="small">Flown by ${esc(flownBy(o, x.apt))}</span>` : ''}`;
+    b.onclick = () => { line('me', town(x.apt)); choose(x.apt.icao); }; box.append(b);
+  }
+  log.append(box);
+  const m = document.createElement('div'); m.className = 'chips'; const b = document.createElement('button'); b.className = 'chip'; b.textContent = 'Show others'; b.onclick = () => talk('Show others'); m.append(b); log.append(m);
+  log.scrollTop = log.scrollHeight;
+}
+function choose(i) { req.from = req.from || (options[0] ? options[0].o.icao : prefs.home); req.to = i; next(); }
+function finish(cs) {
+  if (!okCs(cs)) { req.callsign = ''; stage = 'callsign'; bot('A callsign is 3 to 7 letters and numbers, starting with a letter.'); return; }
+  req.callsign = cs; stage = 'done';
+  const o = BY[req.from], d = BY[req.to], t = type();
+  options = []; plan = { o, d, type: t.id, callsign: cs, ...estimate(o, d, t) };
+  sheet(); size();
+  bot(`${cs} is set up. Press Generate in SimBrief to get the real route${host ? ' and I’ll bring it back here.' : ', then Show my generated plan to bring it back here.'}`);
+}
+$('#ask').onsubmit = e => { e.preventDefault(); if (busy) return; const v = $('#say').value; $('#say').value = ''; talk(v); };
+const SAMPLES = ['I want to fly from Kraków to Bergen', 'I’d like to do a 2 hour flight where the arrival is close to mountains in an A320'];
+fill(); show('plan'); watchModel();
+bot('Where are we flying? Give me a route, or describe the flight you’re in the mood for.'); chips(SAMPLES);
+if (document.fonts) document.fonts.ready.then(draw);
+}
+</script>
+</body>
+</html>
