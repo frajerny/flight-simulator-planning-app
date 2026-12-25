@@ -11,5 +11,9 @@
 <dialog id="settings"><form method="dialog"><h2>Settings</h2>
 <label>SimBrief username or Pilot ID<input id="s-sb" maxlength="60"></label><small>Used only to fetch your latest plan. Never enter your password here.</small>
 <label>Home airport<input id="s-home" maxlength="60" placeholder="Kraków (EPKK)"></label><small>Suggestions depart from here when you don't name an airport.</small>
+<h3>Online model (optional)</h3>
+<label>Claude API key<input id="s-key" type="password" maxlength="300" autocomplete="off"></label><small>From platform.claude.com. Anthropic bills your account for each message, and your chat messages are sent to it. The key is stored encrypted on this PC.</small>
+<button id="s-remove" type="button" hidden>Remove the saved key</button>
+<label>Model<select id="s-online"><option value="claude-opus-5-6">Claude Opus 5.6 (best answers)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (cheapest)</option></select></label>
 <p id="s-err" class="err"></p><div class="row"><button id="s-model" type="button">Choose model file…</button><span class="grow"></span><button value="cancel" formnovalidate>Cancel</button><button id="s-save" type="button" class="primary">Save</button></div></form></dialog>
 <script src="vendor/d3-array.min.js"></script><script src="vendor/d3-geo.min.js"></script><script src="vendor/topojson-client.min.js"></script><script src="vendor/world.js"></script><script src="app.js"></script></body></html>

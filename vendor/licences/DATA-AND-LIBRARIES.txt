@@ -1,1 +1,2 @@
 Airport data: OurAirports (public domain). Map: Natural Earth (public domain) via world-atlas. D3 and TopoJSON: ISC licence, Mike Bostock.
+Live weather: aviationweather.gov (US National Weather Service, public domain) and Open-Meteo.com (CC BY 4.0, free for non-commercial use).

@@ -9,8 +9,9 @@ const say = (text, me, note) => { const m = el('div', { className: 'msg' + (me ?
 function show(r) {
   if (!r) return;
   if (r.flight) { flight = r.flight; plan = null; viewing = false; draw(); }
-  say(r.reply, false, r.model ? `Read by the offline model in ${(r.ms / 1000).toFixed(1)} s` : '');
-  for (const f of r.choices || []) $('#log').append(el('button', { className: 'choice', onclick: async e => { lock(); e.currentTarget.classList.add('primary'); say(`${f.to.name}`, true); show(await api.choose(f.to.icao)); } }, `${f.to.city || f.to.name}, ${f.to.country}`, el('span', { textContent: `${f.to.name} (${f.to.icao}) · ${f.distance} nm · ${time(f.minutes)}` })));
+  if (r.trouble) say(`${r.trouble} I used the built-in rules for this message.`);
+  say(r.reply, false, r.model ? `Read by ${r.model} in ${(r.ms / 1000).toFixed(1)} s` : '');
+  for (const f of r.choices || []) $('#log').append(el('button', { className: 'choice', onclick: async e => { lock(); e.currentTarget.classList.add('primary'); say(`${f.to.name}`, true); show(await api.choose(f.to.icao)); } }, `${f.to.city || f.to.name}, ${f.to.country}`, el('span', { textContent: `${f.to.name} (${f.to.icao}) · ${f.distance} nm · ${time(f.minutes)}` }), f.weather ? el('span', { className: 'wx', textContent: `Now: ${f.weather}` }) : null));
   if (r.choices && r.more) $('#log').append(el('button', { className: 'choice', textContent: 'Show others', onclick: () => ask('show others') }));
   $('#log').lastElementChild.scrollIntoView({ block: 'end' });
 }
@@ -56,6 +57,7 @@ function draw(msg, warn) {
     c.append(p ? facts({ Callsign: p.callsign, Aircraft: p.aircraftName || p.aircraft, Distance: p.distance && `${p.distance} nm`, 'Block time': p.block && time(p.block / 60), 'Cruise level': p.level && `FL${Math.round(p.level / 100)}`, 'Ramp fuel': p.fuel && `${p.fuel} ${p.units}`, Alternate: p.alternate, Runways: [p.from.runway, p.to.runway].filter(Boolean).join(' / ') })
       : facts({ Callsign: flight.callsign || 'Not set', Aircraft: flight.aircraft.name, Distance: `${flight.distance} nm`, 'Block time': time(flight.minutes), 'Cruise level': `FL${flight.level}`, Elevation: `${flight.from.elev} / ${flight.to.elev} ft`, 'Longest runway': `${flight.from.runway || '?'} / ${flight.to.runway || '?'} ft` }));
     if (p) c.append(el('div', { className: 'route', textContent: `${p.from.icao} ${p.route} ${p.to.icao}` })); else c.append(el('div', { className: 'dim', textContent: 'Straight-line distance; time and level are estimates until you load a SimBrief plan.' }));
+    if (flight.weather && !viewing) c.append(el('div', { className: 'dim', textContent: `Weather at ${flight.to.icao} now: ${flight.weather}` }));
     for (const n of flight.notes || []) c.append(el('p', { className: 'warn', textContent: n }));
     if (msg) c.append(el('p', { className: warn ? 'warn' : 'err', textContent: msg }));
     c.append(el('div', { className: 'row' }, btn('Generate in SimBrief', async () => { const r = await api.generate(); if (r.error) draw(r.error); }, p ? '' : 'primary'), btn('Show my generated plan', load), p && p.pdf ? btn('Open the PDF', () => api.pdf(p.pdf)) : null, btn(`${flight.from.icao} charts`, () => api.charts(flight.from.icao)), btn(`${flight.to.icao} charts`, () => api.charts(flight.to.icao))));
@@ -86,28 +88,37 @@ document.querySelectorAll('[data-nav]').forEach(b => { b.onclick = () => api.nav
 api.on('tab', paint); api.on('nav', n => { nav[n.name] = n; if (n.name === tab) bar(); });
 
 // ---- model and settings
-const LABEL = { off: 'Model: off', starting: 'Model: loading', ready: 'Model: ready', missing: 'Model: download', failed: 'Model: not running' };
+const LABEL = { online: 'Model: online', off: 'Model: off', starting: 'Model: loading', ready: 'Model: ready', missing: 'Model: download', failed: 'Model: not running' };
 let mstate = 'off', card = null;
 function model(s) {
   const was = mstate; mstate = s.state; const m = $('#model'), loading = s.state === 'downloading';
   m.textContent = loading ? `Model: ${s.detail}%` : LABEL[s.state] || s.state; m.className = 'chip ' + s.state;
-  m.title = (!loading && s.detail) || 'The model runs on this PC only. Without it, the chat uses built-in rules.';
+  m.title = (s.state === 'online' ? `${s.detail}. Your messages are sent to Anthropic.` : !loading && s.detail) || 'The model runs on this PC only. Without it, the chat uses built-in rules.';
   if (loading) {
     if (!card) { card = say(''); card.append(el('span'), el('progress', { max: 100 }), btn('Stop download', () => api.model('stop'))); }
     card.querySelector('span').textContent = +s.detail >= 100 ? 'Checking the model…' : `Downloading the offline model, 1.28 GB, once only: ${s.detail}%. You can already plan flights.`;
     card.querySelector('progress').value = +s.detail;
   } else if (card) {
-    card.replaceChildren(s.state === 'missing' ? `${s.detail || 'Download stopped.'} ` : 'The offline model is downloaded.');
+    card.replaceChildren(s.state === 'online' ? 'Download stopped: the online model is in use.' : s.state === 'missing' ? `${s.detail || 'Download stopped.'} ` : 'The offline model is downloaded.');
     if (s.state === 'missing') card.append(el('small', { textContent: 'The chat works without it. Press "Model: download" at the top to continue.' }));
     card = null;
   } else if (s.state === 'missing' && was !== 'missing' && s.detail) say(s.detail);
 }
 api.on('model', model); $('#model').onclick = async () => { const r = await api.model({ missing: 'download', failed: 'retry' }[mstate] || 'status'); if (r.error) say(r.error); };
-async function settings() { const s = await api.settings(); $('#s-sb').value = s.simbrief; $('#s-home').value = s.home; $('#s-err').textContent = ''; await api.show('hidden'); $('#settings').showModal(); }
+let removeKey = false;
+async function settings() {
+  const s = await api.settings(); $('#s-sb').value = s.simbrief; $('#s-home').value = s.home; $('#s-key').value = ''; $('#s-online').value = s.onlineModel; $('#s-err').textContent = ''; removeKey = false;
+  $('#s-key').placeholder = s.hasKey ? 'Saved. Type a new key to replace it' : 'sk-ant-…'; $('#s-remove').hidden = !s.hasKey; await api.show('hidden'); $('#settings').showModal();
+}
+$('#s-remove').onclick = () => { removeKey = true; $('#s-key').value = ''; $('#s-key').placeholder = 'The key is removed when you save'; $('#s-remove').hidden = true; };
 $('#gear').onclick = settings; $('#settings').addEventListener('close', () => api.show(tab));
-$('#s-save').onclick = async () => { const r = await api.settings({ simbrief: $('#s-sb').value, home: $('#s-home').value }); if (r.error) $('#s-err').textContent = r.error; else $('#settings').close(); };
+$('#s-save').onclick = async () => {
+  const b = $('#s-save'); b.disabled = true; b.textContent = 'Checking…'; $('#s-err').textContent = '';
+  const r = await api.settings({ simbrief: $('#s-sb').value, home: $('#s-home').value, key: $('#s-key').value, removeKey: removeKey && !$('#s-key').value, onlineModel: $('#s-online').value }).catch(() => ({ error: "Couldn't save the settings." }));
+  b.disabled = false; b.textContent = 'Save'; if (r.error) $('#s-err').textContent = r.error; else $('#settings').close();
+};
 $('#settings form').onsubmit = e => { if (e.submitter?.value !== 'cancel') { e.preventDefault(); $('#s-save').click(); } };
 $('#s-model').onclick = async () => { const r = await api.model('pick'); if (r.error) $('#s-err').textContent = r.error; };
 
 api.model('status').then(model); api.saved().then(s => { saved = s; draw(); });
-say('Where to? Name a route, such as "fly from Kraków to Bergen", or ask for an idea: "suggest a 2-hour A320 flight arriving near mountains".'); $('#text').focus();
+say('Where to? Name a route, such as "fly from Kraków to Bergen", or ask for an idea: "suggest a 2-hour A320 flight arriving near mountains" or "somewhere with snow right now".'); $('#text').focus();

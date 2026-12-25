@@ -1,12 +1,16 @@
 {
   "name": "preflight",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Flight planning companion for flight simulators",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/logic.test.js test/download.test.js",
-    "dist": "electron-builder --win --x64"
+    "test": "node --test test/logic.test.js test/download.test.js test/online.test.js",
+    "dist": "electron-builder --win --x64",
+    "bundle": "esbuild build/sdk-entry.js --bundle --platform=node --minify --outfile=src/sdk.js --log-level=warning",
+    "prestart": "npm run bundle",
+    "pretest": "npm run bundle",
+    "predist": "npm run bundle"
   },
   "author": "Preflight",
   "license": "UNLICENSED",
@@ -15,9 +19,11 @@
     "d3-geo": "^3.1.2",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "internmap": "^2.0.3",
     "topojson-client": "^3.1.0",
-    "world-atlas": "^2.0.2"
+    "world-atlas": "^2.0.2",
+    "@anthropic-ai/sdk": "^1.25.0"
   },
   "productName": "Preflight",
   "private": true,

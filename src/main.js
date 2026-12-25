@@ -1,7 +1,9 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, dialog, net, Menu } = require('electron');
+const { app, safeStorage, BrowserWindow, WebContentsView, ipcMain, session, shell, dialog, net, Menu } = require('electron');
 const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url');
-const dlg = require('./dialog'), sb = require('./simbrief'), { Llm, isModel, findModel } = require('./llm'), { download } = require('./download');
+const dlg = require('./dialog'), sb = require('./simbrief'), { Llm, isModel, findModel } = require('./llm'), { download } = require('./download'), { Weather } = require('./weather'), { Online, MODELS, problem } = require('./online'), ap = require('./airports');
+const API = app.isPackaged ? undefined : process.env.PREFLIGHT_API; // a test server, never in the installed app
+const fetcher = (u, o) => net.fetch(u instanceof URL ? u.href : u, o), weather = new Weather(fetcher), online = new Online({ fetcher, baseURL: API });
 const PARTITION = 'persist:web';
 const SITES = { simbrief: 'https://dispatch.simbrief.com/options/new', planner: 'https://planner.flightsimulator.com/', chartfox: 'https://chartfox.org/' };
 if (process.env.PREFLIGHT_DATA) app.setPath('userData', process.env.PREFLIGHT_DATA);
@@ -56,6 +58,13 @@ function startModel(auto) {
   else if (auto && read('settings.json', {}).noDownload) llm.set('missing');
   else fetchModel();
 }
+/** The key is encrypted by Windows for this user and never sent to the page. */
+function readKey() { const k = read('settings.json', {}).key; try { return k ? safeStorage.decryptString(Buffer.from(k, 'base64')) : null; } catch { return null; } }
+/** With an online model there is no need to load or download the offline one. */
+function startAny(auto) {
+  if (!online.on) return startModel(auto);
+  fetching?.abort(); fetching = null; llm.stop(); llm.set('online', MODELS[online.model]);
+}
 async function fetchModel() {
   const job = fetching = new AbortController(), mine = () => fetching === job;
   const tell = pct => { if (mine()) llm.set('downloading', String(pct)); };
@@ -72,12 +81,21 @@ function ipc() {
   handle('chat', async text => {
     if (busy) return { reply: "I'm still working on your last message." };
     busy = true; try {
-      text = String(text).slice(0, 500); const started = Date.now(), parsed = await llm.tryParse(text);
-      const r = dlg.respond(state, text, parsed, { home: read('settings.json', {}).home }); state = r.state;
-      const { state: _, ...out } = r; return { ...out, model: !!parsed, ms: Date.now() - started };
+      text = String(text).slice(0, 500); const started = Date.now(), home = read('settings.json', {}).home, quick = dlg.quick(state, text);
+      let answer = null, parsed = null, trouble = null;
+      if (online.on && !quick) try { answer = await online.ask(text, dlg.context(state, home)); } catch (e) { trouble = problem(e); }
+      if (!answer && !quick) parsed = await llm.tryParse(text);
+      const kind = dlg.weatherFor(state, text, answer), o = { home, online: answer, wx: null, noDepth: false };
+      try {
+        o.wx = await weather.get();
+        if (kind === 'snow') { const from = dlg.originFor(state, text, answer, home); o.noDepth = !await weather.addDepth(ap.airports.filter(a => a.scheduled && a.runway >= 5000).sort((a, b) => ap.distance(from, a) - ap.distance(from, b))); }
+      } catch { /* the reply says so if the message needed it */ }
+      const r = dlg.respond(state, text, parsed, o); state = r.state;
+      const { state: _, ...out } = r; if (online.on) online.remember(text, out.reply + (out.choices ? ' Shown: ' + out.choices.map(f => f.to.icao).join(', ') : ''));
+      return { ...out, trouble, model: answer ? MODELS[online.model] : parsed ? 'the offline model' : null, ms: Date.now() - started };
     } finally { busy = false; }
   });
-  handle('choose', icao => { const r = dlg.choose(state, String(icao)); if (!r) return null; const { state: s, ...out } = r; state = s; return out; });
+  handle('choose', icao => { const r = dlg.choose(state, String(icao), weather.map); if (!r) return null; const { state: s, ...out } = r; state = s; return out; });
   handle('area', r => { const n = v => Math.max(0, Math.round(Number(v) || 0)); area = { x: n(r.x), y: n(r.y), width: n(r.width), height: n(r.height) }; layout(); });
   handle('show', name => { if (name === 'plan' || name === 'hidden') { active = name; layout(); } else if (Object.hasOwn(SITES, name)) open(name); });
   handle('nav', (name, act) => {
@@ -97,12 +115,29 @@ function ipc() {
   handle('discard', () => { state = dlg.newState(); });
   handle('load', id => { const f = read('flights.json', []).find(x => x.id === id); if (!f) return null; state = { ...dlg.newState(), flight: { ...f, plan: undefined } }; return f; });
   handle('remove', id => { write('flights.json', read('flights.json', []).filter(x => x.id !== id)); return read('flights.json', []); });
-  handle('settings', v => {
+  handle('settings', async v => {
     const s = read('settings.json', {});
-    if (v) { const a = require('./airports').find(v.home || ''); if (v.home && !a) return { error: `I couldn't find an airport for "${v.home}".` }; s.simbrief = String(v.simbrief || '').trim().slice(0, 60); s.home = a ? a.icao : ''; write('settings.json', s); }
-    return { simbrief: s.simbrief || '', home: s.home || '' };
+    if (v) {
+      const a = ap.find(v.home || ''); if (v.home && !a) return { error: `I couldn't find an airport for "${v.home}".` };
+      const model = Object.hasOwn(MODELS, v.onlineModel) ? v.onlineModel : 'claude-opus-5-6', typed = String(v.key || '').trim(), had = online.on;
+      let key = v.removeKey ? null : typed || readKey();
+      if (typed) {
+        if (!/^sk-ant-[\w-]{20,}$/.test(typed)) return { error: "That doesn't look like a Claude API key. It starts with sk-ant-." };
+        if (!safeStorage.isEncryptionAvailable()) return { error: "This PC can't store the key safely, so it wasn't saved." };
+      }
+      if (key && (typed || model !== online.model)) {
+        const test = new Online({ fetcher, baseURL: API }); test.set(key, model);
+        const bad = await test.check(); if (bad) return { error: bad };
+      }
+      Object.assign(s, { simbrief: String(v.simbrief || '').trim().slice(0, 60), home: a ? a.icao : '', onlineModel: model });
+      if (typed) s.key = safeStorage.encryptString(typed).toString('base64'); if (v.removeKey) delete s.key;
+      write('settings.json', s); if (typed || v.removeKey || model !== online.model) online.set(key, model);
+      if (online.on !== had) startAny(true);
+    }
+    return { simbrief: s.simbrief || '', home: s.home || '', hasKey: !!s.key, onlineModel: s.onlineModel || 'claude-opus-5-6' };
   });
   handle('model', async act => {
+    if (online.on) return { state: 'online', detail: MODELS[online.model] };
     if (act === 'pick') {
       const r = await dialog.showOpenDialog(win, { title: 'Choose the model file', filters: [{ name: 'GGUF model', extensions: ['gguf'] }], properties: ['openFile'] });
       if (r.canceled) return { state: llm.state }; if (!isModel(r.filePaths[0])) return { state: llm.state, error: "That file isn't a usable GGUF model." };
@@ -125,7 +160,7 @@ app.whenReady().then(() => {
   win.webContents.on('will-navigate', (e, u) => { if (u !== page) e.preventDefault(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.once('ready-to-show', () => win.show()); win.loadURL(page);
-  win.webContents.once('did-finish-load', () => startModel(true));
+  win.webContents.once('did-finish-load', () => { online.set(readKey(), read('settings.json', {}).onlineModel); startAny(true); });
   win.on('closed', () => { win = null; app.quit(); });
 });
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });

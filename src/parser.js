@@ -1,5 +1,5 @@
 'use strict';
-const ap = require('./airports'), ac = require('./aircraft');
+const ap = require('./airports'), ac = require('./aircraft'), wx = require('./weather');
 const WORDS = { one: 1, an: 1, a: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, 'forty five': 45, fifty: 50, ninety: 90 };
 function parseMinutes(text) {
   let t = String(text).toLowerCase().replace(/-/g, ' ').replace(/(\d),(\d)/g, '$1.$2');
@@ -24,6 +24,7 @@ const vague = s => /^\s*(somewhere|anywhere|a |an |the |some|any|mountain|place)
 function parse(text) {
   const t = String(text).replace(/\s+/g, ' ').trim();
   const out = { from: null, to: null, badFrom: null, badTo: null, aircraft: ac.parse(t), minutes: parseMinutes(t), mountains: MOUNTAIN.test(t), country: null, callsign: null, suggest: false, sure: false };
+  const w = wx.wanted(t); out.weather = w.kind; out.refused = w.refused;
   const c = t.match(CALL); if (c) out.callsign = cleanCall(c[1]);
   const body = t.replace(CALL, ' ');
   const trim = s => s.replace(STOP, '').replace(/[.,!?;].*$/, '').trim();
@@ -35,13 +36,13 @@ function parse(text) {
   else if ((m = body.match(/^(?:(?:please )?(?:fly|plan|do|create|make)(?: me)?(?: a flight| a route)? )?(.+?) to (.+)$/i)) && slot(m[1]) && !/\b(want|like|go|need|love|change|switch)$/i.test(m[1])) [, f, d] = m;
   else if ((m = body.match(/\b(?:fly|go|going|flight|get|travel|route|me|destination|head|land|arrive) (?:to|into|in|at) (.+)$/i))) d = m[1];
   if (f && !vague(f)) { out.from = slot(f); if (!out.from) out.badFrom = trim(f); }
-  if (d && !vague(d)) { out.to = slot(d); if (!out.to) { const cc = ap.findCountry(d); if (cc) out.country = cc; else if (!MOUNTAIN.test(trim(d)) && !ac.parse(trim(d)) && parseMinutes(trim(d)) == null) out.badTo = trim(d); } }
+  if (d && !vague(d)) { out.to = slot(d); if (!out.to) { const cc = ap.findCountry(d); if (cc) out.country = cc; else if (!MOUNTAIN.test(trim(d)) && !out.weather && !out.refused && !ac.parse(trim(d)) && parseMinutes(trim(d)) == null) out.badTo = trim(d); } }
   const cm = body.match(/\b(?:in|somewhere in|to|over) ((?:the )?[a-z]+(?: [a-z]+){0,2})/gi);
   if (!out.country && !out.to && cm) for (const x of cm) { const cc = ap.findCountry(x); if (cc) out.country = cc; }
   if (out.badFrom === '') out.badFrom = null;
   if (out.badTo === '') out.badTo = null;
   out.sure = !!(out.from && out.to);
-  out.suggest = !out.to && !out.badTo && (SUGGEST.test(t) || out.mountains || out.minutes != null || !!out.country);
+  out.suggest = !out.to && !out.badTo && (SUGGEST.test(t) || out.mountains || out.minutes != null || !!out.country || !!out.weather || !!out.refused);
   return out;
 }
 module.exports = { parse, parseMinutes, bareCall, cleanCall, SUGGEST, MOUNTAIN };
