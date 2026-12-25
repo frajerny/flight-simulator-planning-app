@@ -12,7 +12,18 @@
   "extraResources": [
     {
       "from": "vendor/win-llama",
-      "to": "llama"
+      "to": "llama",
+      "filter": [
+        "**/*",
+        "!ggml-cpu-cannonlake.dll",
+        "!ggml-cpu-cascadelake.dll",
+        "!ggml-cpu-cooperlake.dll",
+        "!ggml-cpu-sapphirerapids.dll",
+        "!ggml-cpu-sse42.dll",
+        "!ggml-cpu-sandybridge.dll",
+        "!ggml-cpu-ivybridge.dll",
+        "!ggml-cpu-piledriver.dll"
+      ]
     },
     {
       "from": "vendor/licences",
@@ -26,7 +37,7 @@
   "electronLanguages": [
     "en-US"
   ],
-  "compression": "normal",
+  "compression": "maximum",
   "win": {
     "target": [
       "nsis"
@@ -40,9 +51,11 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "artifactName": "Preflight-Setup-${version}-with-model.${ext}",
-    "differentialPackage": false
+    "differentialPackage": false,
+    "packElevateHelper": false
   },
   "directories": {
     "output": "dist-full"
-  }
+  },
+  "afterPack": "build/trim.js"
 }
