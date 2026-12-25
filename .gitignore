@@ -2,6 +2,7 @@
 node_modules/
 /dist/
 /dist-small/
+/dist-full/
 /parts/
 *.log
 # Large downloads; the README says where they come from

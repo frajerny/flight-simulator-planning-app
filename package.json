@@ -1,11 +1,11 @@
 {
   "name": "preflight",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Flight planning companion for flight simulators",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/logic.test.js",
+    "test": "node --test test/logic.test.js test/download.test.js",
     "dist": "electron-builder --win --x64"
   },
   "author": "Preflight",
@@ -40,10 +40,6 @@
       {
         "from": "vendor/licences",
         "to": "licences"
-      },
-      {
-        "from": "vendor/model",
-        "to": "model"
       }
     ],
     "electronLanguages": [

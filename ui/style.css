@@ -20,3 +20,4 @@ dl{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}dt{co
 #web{flex:1;min-height:0;display:flex;flex-direction:column}#bar{display:flex;gap:6px;padding:6px 12px;align-items:center;border-bottom:1px solid var(--line)}#url{flex:1;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #page{flex:1}#fail{text-align:center;padding:60px 20px;color:var(--dim)}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:20px;width:460px}dialog::backdrop{background:#000a}dialog label{display:block;margin-top:14px}dialog input{display:block;width:100%;background:var(--bg);margin-top:4px}dialog small{color:var(--dim)}
+progress{display:block;width:100%;margin:8px 0;accent-color:var(--acc)}

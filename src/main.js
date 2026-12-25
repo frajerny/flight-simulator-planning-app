@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, dialog, net, Menu } = require('electron');
 const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url');
-const dlg = require('./dialog'), sb = require('./simbrief'), { Llm, isModel, findModel } = require('./llm');
+const dlg = require('./dialog'), sb = require('./simbrief'), { Llm, isModel, findModel } = require('./llm'), { download } = require('./download');
 const PARTITION = 'persist:web';
 const SITES = { simbrief: 'https://dispatch.simbrief.com/options/new', planner: 'https://planner.flightsimulator.com/', chartfox: 'https://chartfox.org/' };
 if (process.env.PREFLIGHT_DATA) app.setPath('userData', process.env.PREFLIGHT_DATA);
@@ -48,10 +48,24 @@ function modelDirs() {
   const exe = path.dirname(process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe'));
   return [[path.join(resources, 'model'), 0], [path.join(exe, 'model'), 0], [exe, 0], [file('model'), 0], ...(process.platform === 'win32' ? [['C:\\flighbad', 5]] : [])];
 }
-function startModel() {
+let fetching = null; // the running model download
+function startModel(auto) {
+  fetching?.abort(); fetching = null;
   const saved = read('settings.json', {}).model, m = saved && isModel(saved) ? saved : findModel(modelDirs());
-  if (m) llm.start(m).catch(e => llm.set('failed', e.message)); else llm.set('missing');
+  if (m) llm.start(m).catch(e => llm.set('failed', e.message));
+  else if (auto && read('settings.json', {}).noDownload) llm.set('missing');
+  else fetchModel();
 }
+async function fetchModel() {
+  const job = fetching = new AbortController(), mine = () => fetching === job;
+  const tell = pct => { if (mine()) llm.set('downloading', String(pct)); };
+  tell(0);
+  try {
+    const m = await download({ dir: file('model'), signal: job.signal, fetcher: (u, o) => net.fetch(u, o), onProgress: tell });
+    if (mine()) { fetching = null; llm.start(m).catch(e => llm.set('failed', e.message)); }
+  } catch (e) { if (mine()) { fetching = null; llm.set('missing', e.message); } }
+}
+const settle = noDownload => write('settings.json', { ...read('settings.json', {}), noDownload });
 // Only the app's own page may call these.
 const handle = (name, fn) => ipcMain.handle(name, async (e, ...a) => { if (!win || e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame) throw new Error('Not allowed'); return fn(...a); });
 function ipc() {
@@ -93,7 +107,8 @@ function ipc() {
       const r = await dialog.showOpenDialog(win, { title: 'Choose the model file', filters: [{ name: 'GGUF model', extensions: ['gguf'] }], properties: ['openFile'] });
       if (r.canceled) return { state: llm.state }; if (!isModel(r.filePaths[0])) return { state: llm.state, error: "That file isn't a usable GGUF model." };
       write('settings.json', { ...read('settings.json', {}), model: r.filePaths[0] }); startModel();
-    } else if (act === 'retry') startModel();
+    } else if (act === 'retry' || act === 'download') { settle(false); startModel(); }
+    else if (act === 'stop' && fetching) { fetching.abort(); fetching = null; settle(true); llm.set('missing'); }
     return { state: llm.state, detail: llm.detail };
   });
 }
@@ -110,10 +125,10 @@ app.whenReady().then(() => {
   win.webContents.on('will-navigate', (e, u) => { if (u !== page) e.preventDefault(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.once('ready-to-show', () => win.show()); win.loadURL(page);
-  win.webContents.once('did-finish-load', startModel);
+  win.webContents.once('did-finish-load', () => startModel(true));
   win.on('closed', () => { win = null; app.quit(); });
 });
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => llm?.stop());
+app.on('will-quit', () => { const f = fetching; fetching = null; f?.abort(); llm?.stop(); });
 process.on('exit', () => llm?.stop());

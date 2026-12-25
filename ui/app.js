@@ -86,10 +86,23 @@ document.querySelectorAll('[data-nav]').forEach(b => { b.onclick = () => api.nav
 api.on('tab', paint); api.on('nav', n => { nav[n.name] = n; if (n.name === tab) bar(); });
 
 // ---- model and settings
-const LABEL = { off: 'Model: off', starting: 'Model: loading', ready: 'Model: ready', missing: 'Model: choose file', failed: 'Model: not running' };
-let mstate = 'off';
-function model(s) { mstate = s.state; const m = $('#model'); m.textContent = LABEL[s.state] || s.state; m.className = 'chip ' + s.state; m.title = s.detail || 'The model runs on this PC only. Without it, the chat uses built-in rules.'; }
-api.on('model', model); $('#model').onclick = async () => { const r = await api.model(mstate === 'missing' ? 'pick' : mstate === 'failed' ? 'retry' : 'status'); if (r.error) say(r.error); };
+const LABEL = { off: 'Model: off', starting: 'Model: loading', ready: 'Model: ready', missing: 'Model: download', failed: 'Model: not running' };
+let mstate = 'off', card = null;
+function model(s) {
+  const was = mstate; mstate = s.state; const m = $('#model'), loading = s.state === 'downloading';
+  m.textContent = loading ? `Model: ${s.detail}%` : LABEL[s.state] || s.state; m.className = 'chip ' + s.state;
+  m.title = (!loading && s.detail) || 'The model runs on this PC only. Without it, the chat uses built-in rules.';
+  if (loading) {
+    if (!card) { card = say(''); card.append(el('span'), el('progress', { max: 100 }), btn('Stop download', () => api.model('stop'))); }
+    card.querySelector('span').textContent = +s.detail >= 100 ? 'Checking the model…' : `Downloading the offline model, 1.28 GB, once only: ${s.detail}%. You can already plan flights.`;
+    card.querySelector('progress').value = +s.detail;
+  } else if (card) {
+    card.replaceChildren(s.state === 'missing' ? `${s.detail || 'Download stopped.'} ` : 'The offline model is downloaded.');
+    if (s.state === 'missing') card.append(el('small', { textContent: 'The chat works without it. Press "Model: download" at the top to continue.' }));
+    card = null;
+  } else if (s.state === 'missing' && was !== 'missing' && s.detail) say(s.detail);
+}
+api.on('model', model); $('#model').onclick = async () => { const r = await api.model({ missing: 'download', failed: 'retry' }[mstate] || 'status'); if (r.error) say(r.error); };
 async function settings() { const s = await api.settings(); $('#s-sb').value = s.simbrief; $('#s-home').value = s.home; $('#s-err').textContent = ''; await api.show('hidden'); $('#settings').showModal(); }
 $('#gear').onclick = settings; $('#settings').addEventListener('close', () => api.show(tab));
 $('#s-save').onclick = async () => { const r = await api.settings({ simbrief: $('#s-sb').value, home: $('#s-home').value }); if (r.error) $('#s-err').textContent = r.error; else $('#settings').close(); };

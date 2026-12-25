@@ -17,6 +17,10 @@
     {
       "from": "vendor/licences",
       "to": "licences"
+    },
+    {
+      "from": "vendor/model",
+      "to": "model"
     }
   ],
   "electronLanguages": [
@@ -35,10 +39,10 @@
     "perMachine": false,
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
-    "artifactName": "Preflight-Setup-${version}-no-model.${ext}",
+    "artifactName": "Preflight-Setup-${version}-with-model.${ext}",
     "differentialPackage": false
   },
   "directories": {
-    "output": "dist-small"
+    "output": "dist-full"
   }
 }
