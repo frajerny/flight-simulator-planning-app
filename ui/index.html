@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Preflight</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><b class="brand">Preflight</b><nav role="tablist">
+<button role="tab" data-tab="plan" class="on">Plan</button><button role="tab" data-tab="simbrief">SimBrief</button><button role="tab" data-tab="planner">MSFS planner</button><button role="tab" data-tab="chartfox">ChartFox</button></nav>
+<button id="model" class="chip" title="Offline model">Model: checking</button><button id="gear">Settings</button></header>
+<main id="plan"><section id="chat"><div id="log" aria-live="polite"></div>
+<form id="form"><input id="text" maxlength="500" autocomplete="off" aria-label="Message" placeholder="Fly from Kraków to Bergen…"><button class="primary">Send</button></form></section>
+<section id="side"><canvas id="map" role="img" aria-label="Route map"></canvas><div id="card"></div></section></main>
+<main id="web" hidden><div id="bar"><button data-nav="back" title="Back" aria-label="Back">←</button><button data-nav="forward" title="Forward" aria-label="Forward">→</button><button data-nav="reload">Reload</button><button data-nav="home">Home</button><span id="url"></span><button data-nav="external">Open in my browser</button></div><div id="page"><p id="fail"></p></div></main>
+<dialog id="settings"><form method="dialog"><h2>Settings</h2>
+<label>SimBrief username or Pilot ID<input id="s-sb" maxlength="60"></label><small>Used only to fetch your latest plan. Never enter your password here.</small>
+<label>Home airport<input id="s-home" maxlength="60" placeholder="Kraków (EPKK)"></label><small>Suggestions depart from here when you don't name an airport.</small>
+<p id="s-err" class="err"></p><div class="row"><button id="s-model" type="button">Choose model file…</button><span class="grow"></span><button value="cancel" formnovalidate>Cancel</button><button id="s-save" type="button" class="primary">Save</button></div></form></dialog>
+<script src="vendor/d3-array.min.js"></script><script src="vendor/d3-geo.min.js"></script><script src="vendor/topojson-client.min.js"></script><script src="vendor/world.js"></script><script src="app.js"></script></body></html>

@@ -1,0 +1,17 @@
+# Installed packages and build output
+node_modules/
+/dist/
+/dist-small/
+/parts/
+*.log
+# Large downloads; the README says where they come from
+/vendor/llama/
+/vendor/win-llama/
+/vendor/model/
+*.gguf
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+*.pfx

@@ -1,0 +1,1 @@
+Airport data: OurAirports (public domain). Map: Natural Earth (public domain) via world-atlas. D3 and TopoJSON: ISC licence, Mike Bostock.

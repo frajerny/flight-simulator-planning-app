@@ -1,0 +1,69 @@
+{
+  "name": "preflight",
+  "version": "0.1.0",
+  "description": "Flight planning companion for flight simulators",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/logic.test.js",
+    "dist": "electron-builder --win --x64"
+  },
+  "author": "Preflight",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "d3-array": "^3.2.5",
+    "d3-geo": "^3.1.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "internmap": "^2.0.3",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "productName": "Preflight",
+  "private": true,
+  "build": {
+    "appId": "app.preflight.desktop",
+    "productName": "Preflight",
+    "electronVersion": "45.8.2",
+    "files": [
+      "src/**",
+      "ui/**",
+      "data/airports.json",
+      "package.json",
+      "!**/node_modules/**"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/win-llama",
+        "to": "llama"
+      },
+      {
+        "from": "vendor/licences",
+        "to": "licences"
+      },
+      {
+        "from": "vendor/model",
+        "to": "model"
+      }
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "compression": "normal",
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "publish": null,
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "Preflight-Setup-${version}.${ext}",
+      "differentialPackage": false
+    }
+  }
+}

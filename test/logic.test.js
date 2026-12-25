@@ -1,0 +1,51 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert');
+const ap = require('../src/airports'), ac = require('../src/aircraft'), ps = require('../src/parser'), dl = require('../src/dialog'), sb = require('../src/simbrief');
+const route = (t, a, b, c) => test(t, () => { const r = dl.respond(null, t); assert.ok(r.flight, r.reply); assert.equal(r.flight.from.icao + r.flight.to.icao, a + b); if (c) assert.equal(r.flight.aircraft.type, c); });
+route('fly from Kraków to Bergen', 'EPKK', 'ENBR', 'A320');
+route('from krakow to bergen please', 'EPKK', 'ENBR');
+route('to Bergen from Krakow in a 737', 'EPKK', 'ENBR', 'B738');
+route('Kraków to Bergen', 'EPKK', 'ENBR');
+route('EPKK ENBR'.replace(' ', ' - '), 'EPKK', 'ENBR');
+route('epkk to enbr with an A321neo', 'EPKK', 'ENBR', 'A21N');
+route('KRK to BGO', 'EPKK', 'ENBR');
+route('I want to fly from London to New York', 'EGLL', 'KJFK', 'A359');
+route('I want to go to Nice from Warsaw', 'EPWA', 'LFMN');
+route('fly from London Gatwick to Palma de Mallorca using a 737 max', 'EGKK', 'LEPA', 'B38M');
+route('fly from Zürich to Malmö in a 787', 'LSZH', 'ESMS', 'B789');
+route('fly from Łódź to Gdańsk', 'EPLL', 'EPGD');
+route('plan a flight from Innsbruck to Split, callsign AUA12K', 'LOWI', 'LDSP');
+route('from San Francisco to Las Vegas with the E190', 'KSFO', 'KLAS', 'E190');
+test('callsign in the same message', () => assert.equal(dl.respond(null, 'fly from Innsbruck to Split callsign AUA12K').flight.callsign, 'AUA12K'));
+for (const [t, m] of [['a 2-hour flight', 120], ['two hours', 120], ['1h30', 90], ['1.5 hours', 90], ['two and a half hours', 150], ['90 minutes', 90], ['1 hour 45 minutes', 105], ['half an hour', 30], ['an hour', 60], ['A320 to Nice', null]]) test(`time: ${t}`, () => assert.equal(ps.parseMinutes(t), m));
+test('suggest 2-hour A320 near mountains', () => {
+  const r = dl.respond(null, 'suggest a 2-hour flight in an A320 arriving close to mountains');
+  assert.equal(r.choices.length, 3); for (const f of r.choices) { assert.ok(f.to.mountains); assert.ok(Math.abs(f.minutes - 120) <= 15); assert.equal(f.aircraft.type, 'A320'); }
+  const r2 = dl.respond(r.state, 'show others'); assert.ok(!r2.choices.some(f => r.choices.some(g => g.to.icao === f.to.icao)));
+  const r3 = dl.respond(r2.state, 'the second one'); assert.equal(r3.flight.to.icao, r2.choices[1].to.icao);
+  assert.equal(dl.respond(r3.state, 'LOT 123').flight.callsign, 'LOT123');
+});
+test('new route does not inherit aircraft', () => { const a = dl.respond(null, 'fly from Krakow to Bergen in an ATR'); assert.equal(a.flight.aircraft.type, 'AT76'); assert.equal(dl.respond(a.state, 'fly from Paris to Rome').flight.aircraft.type, 'A320'); });
+test('change aircraft keeps route and callsign', () => { let r = dl.respond(null, 'fly from Krakow to Bergen'); r = dl.respond(r.state, 'LOT55'); r = dl.respond(r.state, 'make it a 737'); assert.equal(r.flight.aircraft.type, 'B738'); assert.equal(r.flight.callsign, 'LOT55'); assert.equal(r.flight.to.icao, 'ENBR'); });
+test('A320 typed at callsign prompt is an aircraft', () => { let r = dl.respond(null, 'fly from Krakow to Bergen in a 737'); r = dl.respond(r.state, 'A320'); assert.equal(r.flight.aircraft.type, 'A320'); assert.equal(r.flight.callsign, null); });
+test('destination only asks for departure', () => { let r = dl.respond(null, 'I want to fly to Bergen in a 737'); assert.match(r.reply, /depart from/); r = dl.respond(r.state, 'Kraków'); assert.equal(r.flight.from.icao, 'EPKK'); assert.equal(r.flight.aircraft.type, 'B738'); });
+test('unknown place is reported', () => assert.match(dl.respond(null, 'fly from Krakow to Zzyzzqville').reply, /couldn't find.*Zzyzzqville/));
+test('close to mountains is not a place', () => { const r = dl.respond(null, 'I want to land somewhere close to mountains, 90 minutes'); assert.ok(r.choices, r.reply); });
+test('country', () => { const r = dl.respond(null, 'suggest a flight from Krakow to somewhere in Norway'); assert.ok(r.choices.every(f => f.to.country === 'Norway')); });
+test('small talk is not a flight', () => { for (const t of ['hello', 'thanks', 'what can you do?', 'I am nice']) { const r = dl.respond(null, t); assert.ok(!r.flight && !r.choices, t + ' -> ' + r.reply); } });
+test('model output is checked against the text', () => {
+  const r = dl.respond(null, 'im sitting in Krakow and fancy ending up around Bergen', { intent: 'route', from: 'Krakow', to: 'Bergen' }); assert.equal(r.flight.to.icao, 'ENBR');
+  const bad = dl.respond(null, 'hello there', { intent: 'route', from: 'Paris', to: 'Rome' }); assert.ok(!bad.flight);
+  const swap = dl.respond(null, 'fly from Krakow to Bergen', { intent: 'route', from: 'Bergen', to: 'Krakow' }); assert.equal(swap.flight.from.icao, 'EPKK');
+});
+test('junk model output is harmless', () => { for (const j of [null, 5, 'x', {}, { from: 3, to: {} }, { intent: 'suggest', from: '' }]) dl.respond(null, 'hello', j); });
+test('distance and time', () => { const d = ap.distance(ap.byIcao.get('EGLL'), ap.byIcao.get('KJFK')); assert.ok(Math.abs(d - 2991) < 10, d); const m = ac.blockMinutes(ac.byType.get('A320'), 700); assert.ok(m > 115 && m < 135, m); });
+test('SimBrief link', () => { const f = dl.respond(null, 'fly from Krakow to Bergen callsign LOT12A').flight, u = new URL(sb.dispatchUrl(f)); assert.equal(u.hostname, 'dispatch.simbrief.com'); assert.deepEqual(Object.fromEntries(u.searchParams), { type: 'A320', orig: 'EPKK', dest: 'ENBR', airline: 'LOT', fltnum: '12A', callsign: 'LOT12A' }); });
+test('SimBrief plan', () => {
+  const p = sb.parsePlan({ fetch: { status: 'Success' }, params: { units: 'kgs' }, general: { route: 'ABC DCT', initial_altitude: '36000', route_distance: '750' }, origin: { icao_code: 'EPKK', pos_lat: '50', pos_long: '19' }, destination: { icao_code: 'ENBR' }, alternate: {}, navlog: { fix: [{ ident: 'ABC', pos_lat: '51', pos_long: '18' }] }, times: { est_block: '7200' }, fuel: {}, atc: { callsign: 'LOT1' }, files: { directory: 'https://www.simbrief.com/ofp/flightplans/', pdf: { link: 'x.pdf' } } });
+  assert.equal(p.pdf, 'https://www.simbrief.com/ofp/flightplans/x.pdf'); assert.equal(p.fixes.length, 1); assert.equal(p.alternate, null);
+  assert.throws(() => sb.parsePlan({ fetch: { status: 'Error: Unknown UserID' } }), /Unknown UserID/); assert.throws(() => sb.fetchUrl('')); assert.match(sb.fetchUrl('1234'), /userid=1234/);
+});
+test('everyday words are not airport codes', () => { for (const t of ['got a couple of hours to kill, something with pretty hills', 'how do I get to grips with ILS']) assert.ok(!dl.respond(null, t).flight); assert.ok(dl.respond(null, 'got a couple of hours to kill, something with pretty hills', { intent: 'suggest', from: '', to: '', country: '' }).choices); });
+route('krk to bgo in an a320', 'EPKK', 'ENBR', 'A320');
+route('from epkk to enbr with a 737', 'EPKK', 'ENBR', 'B738');
