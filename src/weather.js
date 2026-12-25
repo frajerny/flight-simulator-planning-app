@@ -3,12 +3,13 @@
 const zlib = require('node:zlib'), { promisify } = require('node:util');
 const METARS = 'https://aviationweather.gov/data/cache/metars.cache.csv.gz', FRESH = 15 * 60e3, OLD = 3 * 3600e3;
 const LABEL = { snow: 'where there is snow right now', rain: 'where it is raining right now', storm: 'with thunderstorms right now', fog: 'with fog or low visibility right now', wind: 'with strong wind right now', clear: 'with clear weather right now', warm: 'where it is warm right now', cold: 'where it is freezing right now' };
-const RULES = [['snow', /\b(snow\w*|blizzards?)\b/], ['storm', /\b(thunder\w*|storms?|stormy|lightning)\b/], ['fog', /\b(fog|foggy|mist|misty|low visibility|low vis|cat ?(iii|3))\b/], ['wind', /\b(windy|strong winds?|gusty|crosswinds?|gales?)\b/], ['rain', /\b(rain|rainy|raining|showers)\b/], ['clear', /\b(sunny|sunshine|clear (skies|sky|weather|day)|good weather|nice weather|cavok)\b/], ['warm', /\b(warm|hot)\b/], ['cold', /\b(freezing|cold|icy|frosty)\b/]];
+const RULES = [['snow', /\b(snow\w*|blizzards?|sniegu?|nieve|schnee|neige|neve)\b/], ['storm', /\b(thunder\w*|storms?|stormy|lightning)\b/], ['fog', /\b(fog|foggy|mist|misty|(low|bad|poor|no) (visibility|vis)|cat ?(iii|3))\b/], ['wind', /\b(winds?|windy|wiatr|viento|vento|gusts?|gusty|crosswinds?|gales?|breezy|blowing|blustery)\b/], ['rain', /\b(rain\w*|showers|deszcz|lluvia|regen|pluie|pioggia|drizzle|wet)\b/], ['clear', /\b(sun|sunny|slonce|slonecznie|soleil|sonne|soleado|sunshine|blue sky|no clouds?|cloudless|clear (skies|sky|weather|day)|good weather|nice weather|cavok)\b/], ['warm', /\b(warm|hot|heat|heatwave)\b/], ['cold', /\b(freezing|cold|icy|ice|frost|frosty|below zero|minus)\b/]];
+const CALM = /\b(low|light|little|calm|weak|small)\s+$/;
 const NOT = /\b(no|not|without|avoid\w*|away from|isn'?t|less)\b(\s+\w+){0,3}\s*$/;
 /** Which weather a message asks for. refused is set for "no snow", which can't be searched. */
 function wanted(text) {
-  const t = String(text).toLowerCase();
-  for (const [k, re] of RULES) { const m = re.exec(t); if (m) return NOT.test(t.slice(0, m.index)) ? { kind: null, refused: m[0] } : { kind: k, refused: null }; }
+  const t = String(text).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  for (const [k, re] of RULES) { const m = re.exec(t); if (m) return NOT.test(t.slice(0, m.index)) || (k === 'wind' && CALM.test(t.slice(0, m.index))) ? { kind: null, refused: m[0] } : { kind: k, refused: null }; }
   return { kind: null, refused: null };
 }
 function csv(line) { const out = []; let cur = '', q = false; for (const c of line) if (c === '"') q = !q; else if (c === ',' && !q) { out.push(cur); cur = ''; } else cur += c; out.push(cur); return out; }
@@ -33,7 +34,7 @@ function match(o, kind) {
     case 'rain': return has(o, /RA|DZ/) ? 1 : 0;
     case 'storm': return has(o, /TS/) ? 1 : 0;
     case 'fog': return has(o, /FG/) ? 2 : o.vis != null && o.vis <= 1 ? 1 : 0;
-    case 'wind': return Math.max(o.wind || 0, o.gust || 0) >= 25 ? 1 : 0;
+    case 'wind': { const w = Math.max(o.wind || 0, o.gust || 0); return w >= 35 ? 2 : w >= 25 ? 1 : 0; }
     case 'clear': return !o.wx && (o.vis == null || o.vis >= 5) && o.sky.length && o.sky.every(s => /^(CLR|SKC|CAVOK|NSC|NCD|FEW)$/.test(s)) ? 1 : 0;
     case 'warm': return o.temp >= 25 ? 2 : o.temp >= 20 ? 1 : 0;
     case 'cold': return o.temp != null && o.temp <= 0 ? 1 : 0;

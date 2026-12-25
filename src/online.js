@@ -18,8 +18,12 @@ fields (use "" or 0 or [] or "none" when not given)
 - mountains: true if they want mountains or terrain near the arrival.
 - country: ISO 3166 two-letter code of the arrival country, if they want one.
 - candidates: for a described kind of place (Christmas markets, a difficult approach, a tropical island, a film location), up to 25 real airports that fit, best first, as ICAO codes. Favour ones that the departure and aircraft can reach, and vary the countries.
-- callsign: only if given.
+- callsign: only if given. If the user names an airline instead of a full callsign, give the airline's three-letter ICAO code, such as WZZ.
 - reply: one or two plain sentences without markdown. For "suggest", say what the places have in common and name none of them, because the app may show any of them. For "route" and "change", leave it empty. If part of the request can't be met, say which part.
+
+Messages may have spelling mistakes, broken grammar or missing words, and may mix languages. Work out what the user means. Write replies in short, simple sentences.
+app_state.app_is_waiting_for tells you what the app just asked. If it is waiting for a callsign, treat an airline name or a vague answer as being about the callsign ("change"), not as a wish for a new flight.
+Candidates must be realistic for the aircraft: an A380 or another wide-body flies long routes between major airports.
 
 Reply in the language the user writes in.`;
 const str = { type: 'string' };

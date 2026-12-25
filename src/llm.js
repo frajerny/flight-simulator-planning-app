@@ -1,18 +1,23 @@
 'use strict';
 const { spawn, execFile, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), net = require('node:net'), http = require('node:http'), crypto = require('node:crypto');
-const SYSTEM = `You read one message sent to a flight planning app and fill in JSON. Copy place names exactly as the user typed them. Never invent anything.
-intent: "route" if the user names where to fly, "suggest" if they want ideas for a flight, otherwise "other".
-from: departure city, airport or code, or "" if not given.
-to: arrival city, airport or code, or "" if not given. A description such as "near mountains" is not a place.
+const SYSTEM = `You read one message sent to a flight planning app and fill in JSON. The user may write bad English, make spelling mistakes or use another language. Work out what they mean. Copy names exactly as the user typed them. Never invent anything.
+"asked" is what the app just asked the user: "callsign", "choice" (pick one of three flights), "from" (departure airport) or "".
+intent: "route" if the user names where to fly, "suggest" if they want ideas for a flight, "callsign" if they talk about a callsign or an airline, "more" if they want other suggestions, otherwise "other".
+from: departure city, airport or code, or "".
+to: arrival city, airport or code, or "". A description such as "near mountains" is not a place.
 country: a country the user wants to arrive in when no city is named, or "".
+airline: an airline the user names, or "".
+weather: the weather they want at the destination, or "none".
 Examples:
-"im in Oslo and fancy heading over to Rome" -> {"intent":"route","from":"Oslo","to":"Rome","country":""}
-"got two hours to kill, something with nice hills" -> {"intent":"suggest","from":"","to":"","country":""}
-"starting at Vienna, anywhere in Greece" -> {"intent":"suggest","from":"Vienna","to":"","country":"Greece"}
-"thanks!" -> {"intent":"other","from":"","to":"","country":""}`;
+{"asked":"","message":"im in Oslo and fancy heading over to Rome"} -> {"intent":"route","from":"Oslo","to":"Rome","country":"","airline":"","weather":"none"}
+{"asked":"","message":"me want fly place many snow"} -> {"intent":"suggest","from":"","to":"","country":"","airline":"","weather":"snow"}
+{"asked":"","message":"starting at Vienna, anywhere in Greece"} -> {"intent":"suggest","from":"Vienna","to":"","country":"Greece","airline":"","weather":"none"}
+{"asked":"callsign","message":"ryanair callsign please"} -> {"intent":"callsign","from":"","to":"","country":"","airline":"ryanair","weather":"none"}
+{"asked":"choice","message":"no i not like this"} -> {"intent":"more","from":"","to":"","country":"","airline":"","weather":"none"}
+{"asked":"","message":"thanks!"} -> {"intent":"other","from":"","to":"","country":"","airline":"","weather":"none"}`;
 const s = { type: 'string', maxLength: 60 };
-const SCHEMA = { type: 'object', properties: { intent: { type: 'string', enum: ['route', 'suggest', 'other'] }, from: s, to: s, country: s }, required: ['intent', 'from', 'to', 'country'], additionalProperties: false };
+const SCHEMA = { type: 'object', properties: { intent: { type: 'string', enum: ['route', 'suggest', 'callsign', 'more', 'other'] }, from: s, to: s, country: s, airline: s, weather: { type: 'string', enum: ['none', 'snow', 'rain', 'storm', 'fog', 'wind', 'clear', 'warm', 'cold'] } }, required: ['intent', 'from', 'to', 'country', 'airline', 'weather'], additionalProperties: false };
 const freePort = () => new Promise((ok, no) => { const x = net.createServer(); x.on('error', no); x.listen(0, '127.0.0.1', () => { const { port } = x.address(); x.close(() => ok(port)); }); });
 
 /** Small local request, one connection per call. */
@@ -63,15 +68,15 @@ class Llm {
       await new Promise(r => setTimeout(r, 500));
     }
     // One trial answer, so "ready" means that it really answers.
-    if (up) try { await this.parse('hello', 90000); if (this.child === child) this.set('ready'); return; } catch { /* reported below */ }
+    if (up) try { await this.parse('hello', '', 90000); if (this.child === child) this.set('ready'); return; } catch { /* reported below */ }
     if (this.child === child) { this.stop(); this.set('failed', 'The model took too long to answer. The chat is using its built-in rules.'); }
   }
-  async parse(text, timeout = 12000) {
-    const out = await request(this.port, this.key, 'POST', '/v1/chat/completions', { messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: JSON.stringify(String(text).slice(0, 500)) }], temperature: 0, max_tokens: 120, cache_prompt: true, chat_template_kwargs: { enable_thinking: false }, response_format: { type: 'json_schema', json_schema: { name: 'flight', strict: true, schema: SCHEMA } } }, timeout);
+  async parse(text, asked = '', timeout = 12000) {
+    const out = await request(this.port, this.key, 'POST', '/v1/chat/completions', { messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: JSON.stringify({ asked: asked || '', message: String(text).slice(0, 500) }) }], temperature: 0, max_tokens: 120, cache_prompt: true, chat_template_kwargs: { enable_thinking: false }, response_format: { type: 'json_schema', json_schema: { name: 'flight', strict: true, schema: SCHEMA } } }, timeout);
     return JSON.parse(JSON.parse(out).choices[0].message.content);
   }
   /** Null means "use the built-in rules alone". */
-  async tryParse(text) { if (this.state !== 'ready') return null; try { return await this.parse(text); } catch { return null; } }
+  async tryParse(text, asked) { if (this.state !== 'ready') return null; try { return await this.parse(text, asked); } catch { return null; } }
   stop() {
     this.gen++; const c = this.child; this.child = null;
     if (c && c.exitCode === null && c.pid) {

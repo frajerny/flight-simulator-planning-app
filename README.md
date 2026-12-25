@@ -1,10 +1,10 @@
 # flight-simulator-planning-app
 
 **Preflight** (working name)
-Flight planning companion: chat, live weather, offline or online model, SimBrief, MSFS planner and ChartFox in one Windows app.
+Flight planning companion: chat, live weather, offline or online model, SimBrief, MSFS planner, ChartFox and Navigraph Charts in one Windows app.
 
 - Run from source: `npm install`, put the Windows llama.cpp files in `vendor/llama`, then `npm start`
-- Logic tests: `npm test`
+- Logic tests: `npm test`. With the real offline model: `node test/model.js` (about 5 minutes)
 - Installer (about 105 MB): `npm run dist` (needs `vendor/win-llama`). The app downloads the model on first start.
 - Installer with the model inside (1.4 GB): `npx electron-builder --win --x64 --config build/with-model.json` (also needs `vendor/model`)
 - Airport data: `python data/build.py <folder with OurAirports CSVs> data/airports.json`

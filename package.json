@@ -1,11 +1,11 @@
 {
   "name": "preflight",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Flight planning companion for flight simulators",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/logic.test.js test/download.test.js test/online.test.js",
+    "test": "node --test test/logic.test.js test/download.test.js test/online.test.js test/talk.test.js",
     "dist": "electron-builder --win --x64",
     "bundle": "esbuild build/sdk-entry.js --bundle --platform=node --minify --outfile=src/sdk.js --log-level=warning",
     "prestart": "npm run bundle",

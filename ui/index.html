@@ -2,7 +2,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><b class="brand">Preflight</b><nav role="tablist">
-<button role="tab" data-tab="plan" class="on">Plan</button><button role="tab" data-tab="simbrief">SimBrief</button><button role="tab" data-tab="planner">MSFS planner</button><button role="tab" data-tab="chartfox">ChartFox</button></nav>
+<button role="tab" data-tab="plan" class="on">Plan</button><button role="tab" data-tab="simbrief">SimBrief</button><button role="tab" data-tab="planner">MSFS planner</button><button role="tab" data-tab="chartfox">ChartFox</button><button role="tab" data-tab="navigraph">Navigraph</button></nav>
 <button id="model" class="chip" title="Offline model">Model: checking</button><button id="gear">Settings</button></header>
 <main id="plan"><section id="chat"><div id="log" aria-live="polite"></div>
 <form id="form"><input id="text" maxlength="500" autocomplete="off" aria-label="Message" placeholder="Fly from Kraków to Bergen…"><button class="primary">Send</button></form></section>
@@ -11,6 +11,7 @@
 <dialog id="settings"><form method="dialog"><h2>Settings</h2>
 <label>SimBrief username or Pilot ID<input id="s-sb" maxlength="60"></label><small>Used only to fetch your latest plan. Never enter your password here.</small>
 <label>Home airport<input id="s-home" maxlength="60" placeholder="Kraków (EPKK)"></label><small>Suggestions depart from here when you don't name an airport.</small>
+<label>Charts buttons open<select id="s-charts"><option value="chartfox">ChartFox</option><option value="navigraph">Navigraph Charts</option></select></label><small>For the "EPKK charts" buttons. Sign in to Navigraph on its own tab.</small>
 <h3>Online model (optional)</h3>
 <label>Claude API key<input id="s-key" type="password" maxlength="300" autocomplete="off"></label><small>From platform.claude.com. Anthropic bills your account for each message, and your chat messages are sent to it. The key is stored encrypted on this PC.</small>
 <button id="s-remove" type="button" hidden>Remove the saved key</button>

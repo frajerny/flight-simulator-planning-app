@@ -5,7 +5,7 @@ const list = [
   ['A21N', 'Airbus A321neo', 447, 3700, 6500, 350, /\ba ?-?321 ?-?(neo|n|lr)\b|\ba21n\b/],
   ['A319', 'Airbus A319', 447, 3300, 5200, 370, /\ba ?-?319\b/],
   ['A321', 'Airbus A321', 447, 3000, 6500, 340, /\ba ?-?321\b/],
-  ['A320', 'Airbus A320', 447, 3000, 5500, 360, /\ba ?-?320\b|\bairbus\b/],
+  ['A320', 'Airbus A320', 447, 3000, 5500, 360, /\ba ?-?320\b|\bairbus\b(?! ?a? ?-?3\d\d)/],
   ['A339', 'Airbus A330-900neo', 470, 6800, 7500, 380, /\ba ?-?330 ?-?(900|neo)\w*\b|\ba339\b/],
   ['A333', 'Airbus A330-300', 470, 6000, 7500, 370, /\ba ?-?330( ?-?300)?\b|\ba333\b/],
   ['A35K', 'Airbus A350-1000', 488, 8700, 8500, 380, /\ba ?-?350 ?-?1000\b|\ba35k\b/],
@@ -34,10 +34,20 @@ const list = [
   ['TBM9', 'Daher TBM 930', 320, 1500, 2500, 280, /\btbm( ?-?9\d\d)?\b|\btbm9\b/],
   ['C172', 'Cessna 172', 120, 550, 2000, 80, /\bc(essna)? ?-?172\b|\bcessna\b|\bskyhawk\b/],
 ].map(([type, name, tas, range, runway, level, re]) => ({ type, name, tas, range, runway, level, re }));
+// How each kind is really used: shortest flight worth suggesting (nm), usual flight time (min), smallest usual runway (ft), and whether it needs a major airport.
+const USE = { A388: [2500, 540, 9000, 'super'], B748: [2000, 510, 9000, 'wide'], B744: [2000, 510, 9000, 'wide'], A35K: [1800, 480, 8000, 'wide'], B77L: [1800, 480, 8000, 'wide'], B77W: [1500, 450, 8000, 'wide'], B772: [1500, 450, 8000, 'wide'], A359: [1500, 450, 8000, 'wide'], B789: [1500, 450, 8000, 'wide'], B788: [1300, 420, 8000, 'wide'], B78X: [1300, 420, 8000, 'wide'], A339: [1200, 390, 8000, 'wide'], A333: [1000, 360, 8000, 'wide'],
+  E170: [100, 90, 0], E190: [100, 100, 0], E195: [100, 100, 0], CRJ7: [80, 75, 0], AT76: [50, 70, 0], DH8D: [50, 70, 0], C25C: [80, 90, 0], TBM9: [40, 75, 0], C172: [20, 75, 0] };
+for (const a of list) [a.min, a.usual, a.need, a.size] = USE[a.type] || [150, 120, 0, null];
+// Airports that take the A380 in normal service or are equipped for it.
+const SUPER = new Set('EGLL EGCC EGBB LFPG EDDF EDDM EHAM LSZH LSGG LOWW LKPR LIMC LIRF LEMD LEBL LFMN EGPF EKCH UUDD LTFM OMDB OMAA OTHH OEJN OERK VABB VIDP VOBL VTBS WSSS WMKK WADD VHHH ZGGG ZBAA ZSPD RKSI RJAA RJBB RCTP YSSY YMML YBBN YPPH NZAA NZCH KJFK KLAX KSFO KIAH KIAD KORD KBOS KMIA KATL KDFW KDEN CYYZ SBGR FAOR FIMP HECA'.split(' '));
+const NARROW_ONLY = new Set(['LPMA', 'LOWI', 'EGLC', 'LXGB', 'LGSK', 'LIRQ']); // terrain, wind or space keep big jets away
+/** Would this aircraft normally use this airport? */
+const usable = (craft, a) => a.runway >= Math.max(craft.runway, craft.need) && (craft.size === 'super' ? SUPER.has(a.icao) : craft.size === 'wide' ? a.large && a.scheduled && !NARROW_ONLY.has(a.icao) : true);
 const byType = new Map(list.map(a => [a.type, a]));
 const parse = text => { const t = String(text || '').toLowerCase(); return list.find(a => a.re.test(t)) || null; };
 const overhead = ac => ac.tas > 400 ? 28 : ac.tas > 200 ? 22 : 12;
 const blockMinutes = (ac, nm) => Math.round(nm * 1.05 / ac.tas * 60 + overhead(ac));
 const cruise = (ac, nm) => { const c = nm < 120 ? 150 : nm < 220 ? 240 : nm < 350 ? 320 : ac.level; return Math.min(c, ac.level); };
-const suitable = nm => byType.get(nm <= 2700 ? 'A320' : 'A359');
-module.exports = { list, byType, parse, blockMinutes, cruise, suitable };
+/** A normal aircraft for a route, from its length and both runways. */
+const suitable = (nm, a, b) => (nm < 120 ? ['AT76', 'DH8D', 'A320'] : nm <= 2700 ? ['A320', 'E190', 'DH8D', 'AT76', 'TBM9', 'C172'] : ['A359', 'A21N', 'A20N']).map(t => byType.get(t)).find(c => nm <= c.range && (!a || (usable(c, a) && usable(c, b)))) || byType.get(nm <= 2700 ? 'A320' : 'A359');
+module.exports = { list, byType, parse, blockMinutes, cruise, suitable, usable };

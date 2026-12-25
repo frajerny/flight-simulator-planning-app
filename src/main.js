@@ -5,7 +5,9 @@ const dlg = require('./dialog'), sb = require('./simbrief'), { Llm, isModel, fin
 const API = app.isPackaged ? undefined : process.env.PREFLIGHT_API; // a test server, never in the installed app
 const fetcher = (u, o) => net.fetch(u instanceof URL ? u.href : u, o), weather = new Weather(fetcher), online = new Online({ fetcher, baseURL: API });
 const PARTITION = 'persist:web';
-const SITES = { simbrief: 'https://dispatch.simbrief.com/options/new', planner: 'https://planner.flightsimulator.com/', chartfox: 'https://chartfox.org/' };
+const SITES = { simbrief: 'https://dispatch.simbrief.com/options/new', planner: 'https://planner.flightsimulator.com/', chartfox: 'https://chartfox.org/', navigraph: 'https://charts.navigraph.com/' };
+const CHARTS = { chartfox: i => `https://chartfox.org/${i}`, navigraph: i => `https://charts.navigraph.com/airport/${i}?section=Charts` };
+const chartSite = () => { const c = read('settings.json', {}).charts; return Object.hasOwn(CHARTS, c) ? c : 'chartfox'; };
 if (process.env.PREFLIGHT_DATA) app.setPath('userData', process.env.PREFLIGHT_DATA);
 if (!app.requestSingleInstanceLock()) app.exit(0);
 // Sites see plain Chrome. Some sign-in pages reject the extra app name.
@@ -84,8 +86,8 @@ function ipc() {
       text = String(text).slice(0, 500); const started = Date.now(), home = read('settings.json', {}).home, quick = dlg.quick(state, text);
       let answer = null, parsed = null, trouble = null;
       if (online.on && !quick) try { answer = await online.ask(text, dlg.context(state, home)); } catch (e) { trouble = problem(e); }
-      if (!answer && !quick) parsed = await llm.tryParse(text);
-      const kind = dlg.weatherFor(state, text, answer), o = { home, online: answer, wx: null, noDepth: false };
+      if (!answer && !quick && !dlg.clear(text)) parsed = await llm.tryParse(text, state.awaiting);
+      const kind = dlg.weatherFor(state, text, answer, parsed), o = { home, online: answer, wx: null, noDepth: false };
       try {
         o.wx = await weather.get();
         if (kind === 'snow') { const from = dlg.originFor(state, text, answer, home); o.noDepth = !await weather.addDepth(ap.airports.filter(a => a.scheduled && a.runway >= 5000).sort((a, b) => ap.distance(from, a) - ap.distance(from, b))); }
@@ -104,7 +106,7 @@ function ipc() {
     else if (act === 'reload') { if (v.failed && !wc.getURL()) wc.loadURL(SITES[name]).catch(() => {}); else wc.reload(); }
     else if (act === 'home') wc.loadURL(SITES[name]).catch(() => {}); else if (act === 'external' && web(wc.getURL())) shell.openExternal(wc.getURL());
   });
-  handle('charts', icao => { if (/^[A-Z0-9]{4}$/.test(icao)) open('chartfox', `https://chartfox.org/${icao}`); });
+  handle('charts', icao => { if (/^[A-Z0-9]{4}$/.test(icao)) open(chartSite(), CHARTS[chartSite()](icao)); });
   handle('generate', () => { if (!state.flight) return { error: 'Plan a flight first.' }; open('simbrief', sb.dispatchUrl(state.flight)); return {}; });
   handle('import', async () => {
     try { const plan = await sb.getPlan(read('settings.json', {}).simbrief, (u, o) => net.fetch(u, o)); const f = state.flight; return { plan, matches: !f || (f.from.icao === plan.from.icao && f.to.icao === plan.to.icao) }; } catch (e) { return { error: e.message }; }
@@ -129,12 +131,12 @@ function ipc() {
         const test = new Online({ fetcher, baseURL: API }); test.set(key, model);
         const bad = await test.check(); if (bad) return { error: bad };
       }
-      Object.assign(s, { simbrief: String(v.simbrief || '').trim().slice(0, 60), home: a ? a.icao : '', onlineModel: model });
+      Object.assign(s, { simbrief: String(v.simbrief || '').trim().slice(0, 60), home: a ? a.icao : '', onlineModel: model, charts: Object.hasOwn(CHARTS, v.charts) ? v.charts : 'chartfox' });
       if (typed) s.key = safeStorage.encryptString(typed).toString('base64'); if (v.removeKey) delete s.key;
       write('settings.json', s); if (typed || v.removeKey || model !== online.model) online.set(key, model);
       if (online.on !== had) startAny(true);
     }
-    return { simbrief: s.simbrief || '', home: s.home || '', hasKey: !!s.key, onlineModel: s.onlineModel || 'claude-opus-5-6' };
+    return { simbrief: s.simbrief || '', home: s.home || '', charts: chartSite(), hasKey: !!s.key, onlineModel: s.onlineModel || 'claude-opus-5-6' };
   });
   handle('model', async act => {
     if (online.on) return { state: 'online', detail: MODELS[online.model] };

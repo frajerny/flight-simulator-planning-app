@@ -107,18 +107,18 @@ function model(s) {
 api.on('model', model); $('#model').onclick = async () => { const r = await api.model({ missing: 'download', failed: 'retry' }[mstate] || 'status'); if (r.error) say(r.error); };
 let removeKey = false;
 async function settings() {
-  const s = await api.settings(); $('#s-sb').value = s.simbrief; $('#s-home').value = s.home; $('#s-key').value = ''; $('#s-online').value = s.onlineModel; $('#s-err').textContent = ''; removeKey = false;
+  const s = await api.settings(); $('#s-sb').value = s.simbrief; $('#s-home').value = s.home; $('#s-charts').value = s.charts; $('#s-key').value = ''; $('#s-online').value = s.onlineModel; $('#s-err').textContent = ''; removeKey = false;
   $('#s-key').placeholder = s.hasKey ? 'Saved. Type a new key to replace it' : 'sk-ant-…'; $('#s-remove').hidden = !s.hasKey; await api.show('hidden'); $('#settings').showModal();
 }
 $('#s-remove').onclick = () => { removeKey = true; $('#s-key').value = ''; $('#s-key').placeholder = 'The key is removed when you save'; $('#s-remove').hidden = true; };
 $('#gear').onclick = settings; $('#settings').addEventListener('close', () => api.show(tab));
 $('#s-save').onclick = async () => {
   const b = $('#s-save'); b.disabled = true; b.textContent = 'Checking…'; $('#s-err').textContent = '';
-  const r = await api.settings({ simbrief: $('#s-sb').value, home: $('#s-home').value, key: $('#s-key').value, removeKey: removeKey && !$('#s-key').value, onlineModel: $('#s-online').value }).catch(() => ({ error: "Couldn't save the settings." }));
+  const r = await api.settings({ simbrief: $('#s-sb').value, home: $('#s-home').value, charts: $('#s-charts').value, key: $('#s-key').value, removeKey: removeKey && !$('#s-key').value, onlineModel: $('#s-online').value }).catch(() => ({ error: "Couldn't save the settings." }));
   b.disabled = false; b.textContent = 'Save'; if (r.error) $('#s-err').textContent = r.error; else $('#settings').close();
 };
 $('#settings form').onsubmit = e => { if (e.submitter?.value !== 'cancel') { e.preventDefault(); $('#s-save').click(); } };
 $('#s-model').onclick = async () => { const r = await api.model('pick'); if (r.error) $('#s-err').textContent = r.error; };
 
 api.model('status').then(model); api.saved().then(s => { saved = s; draw(); });
-say('Where to? Name a route, such as "fly from Kraków to Bergen", or ask for an idea: "suggest a 2-hour A320 flight arriving near mountains" or "somewhere with snow right now".'); $('#text').focus();
+say('Where to? Write a route, such as "Krakow to Bergen", or what you want, such as "2 hours, mountains" or "place with snow now". Simple words are fine.'); $('#text').focus();
